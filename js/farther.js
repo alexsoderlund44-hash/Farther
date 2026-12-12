@@ -1,5 +1,5 @@
 // Farther redesign layer: header state, the sliding nav indicator, the menu sheet, scroll reveals,
-// the home entrance, the departures ticker and the quick-book panel. Runs after js/app.js.
+// the home entrance and the hero postcards. Runs after js/app.js.
 (function () {
   "use strict";
   const F = window.FARTHER;
@@ -93,7 +93,9 @@
 
   /* Quick book: pick a place and dates, get flights, beds and things to do with the dates filled in. */
   const qb = $("#qb-form");
-  if (qb) {
+  // It is only booking links, so it hides while partner links are switched off (js/affiliates.js).
+  if (qb && window.partnersOn && !window.partnersOn()) $("#quick-book").hidden = true;
+  else if (qb) {
     const places = F.C.filter(c => !c.advisory).flatMap(c => F.popularOf(c).slice(0, 4));
     const label = d => `${d.name}, ${d.country}`;
     const byLabel = new Map(places.map(d => [label(d).toLowerCase(), d]));
@@ -178,7 +180,9 @@
   if (cards) {
     const m = new Date().getMonth() + 1;
     const fromCost = c => Math.min(...F.placesOf(c).map(F.perDay));
-    const picks = F.C.filter(c => F.POPULAR.has(c.id) && c.best.includes(m) && !c.advisory && (window.PHOTOS || {})[c.id])
+    // Countries already on the home destination cards are skipped, so the hero shows three more.
+    const taken = new Set(F.homePicks ? F.homePicks() : []);
+    const picks = F.C.filter(c => F.POPULAR.has(c.id) && c.best.includes(m) && !c.advisory && (window.PHOTOS || {})[c.id] && !taken.has(c.id))
       .sort((a, b) => fromCost(a) - fromCost(b)).slice(0, 3);
     cards.innerHTML = picks.map((c, i) => `<a class="pc pc-${i}" href="#country-${c.id}" style="--i:${i}">
         ${F.art({ id: ["2", "3", "1"].map(n => `gallery-${c.id}-${n}`).find(id => (window.PHOTOS || {})[id]) || c.id, tags: [] })}

@@ -14,13 +14,13 @@ window.COUNTRIES = [
         tip: "Book an easy-rider driver if you have not ridden before. Homestays run about $8 a night including a home-cooked dinner and rice wine." },
       { id: "hoi-an", name: "Hoi An", d: [9, 9, 4, 5], tags: ["culture", "food", "beach"],
         highlight: "Lanterns glow over the yellow old town at night, tailors stitch cheap custom suits, and An Bang beach is a short bike ride away.",
-        tip: "The old town ticket covers 5 sights, so pick your favorites. Rent a bicycle for about $1 a day from your guesthouse." },
+        tip: "The old town ticket covers 5 sights, so pick your favourites. Rent a bicycle for about $1 a day from your guesthouse." },
       { id: "saigon", name: "Ho Chi Minh City", d: [9, 9, 5, 6], tags: ["city", "food", "history"],
         highlight: "Dodge a river of motorbikes, spend a sobering hour at the War Remnants Museum and reach the Mekong Delta by cheap local bus.",
         tip: "District 3 and Binh Thanh have cheaper street food and banh mi than touristy District 1, and they feel more local too." }
     ] },
   { id: "laos", name: "Laos", region: "Southeast Asia", currency: "Lao kip (LAK)", best: [11, 12, 1, 2, 3],
-    blurb: "Slow river journeys, quiet mountain towns, cheap guesthouses and the most laid-back pace in Southeast Asia. Laos rewards travelers who are in no hurry.",
+    blurb: "Slow river journeys, quiet mountain towns, cheap guesthouses and the most laid-back pace in Southeast Asia. Laos rewards travellers who are in no hurry.",
     route: "Slow boat from Huay Xai to Luang Prabang, north to Nong Khiaw, then south to Vang Vieng. 2 weeks.",
     places: [
       { id: "luang-prabang", name: "Luang Prabang", d: [10, 10, 5, 6], tags: ["culture", "nature"],
@@ -156,7 +156,7 @@ window.COUNTRIES = [
     route: "Tirana, north to Theth for the pass hike, then Berat and the Riviera. 2 weeks.",
     places: [
       { id: "tirana", name: "Tirana", d: [15, 13, 4, 4], tags: ["city", "history", "food"],
-        highlight: "Wander colorfully painted apartment blocks, explore the Cold War Bunk'Art museums and ride the cable car up Mount Dajti.",
+        highlight: "Wander colourfully painted apartment blocks, explore the Cold War Bunk'Art museums and ride the cable car up Mount Dajti.",
         tip: "Byrek from bakeries is under $1. City buses cost about 40 lek, so skip taxis for short hops." },
       { id: "theth", name: "Theth & Valbona", d: [28, 7, 11, 2], tags: ["trekking", "mountains", "nature"],
         highlight: "Hike the Valbona to Theth pass through the Accursed Mountains, a full day of limestone peaks, beech forest and shepherd huts.",
@@ -231,7 +231,7 @@ window.COUNTRIES = [
         tip: "Compare agencies in Uyuni town before booking. 3-day tours run $150 to $200 all-in, including meals and basic lodging." }
     ] },
   { id: "guatemala", name: "Guatemala", region: "Latin America", currency: "Guatemalan quetzal (GTQ)", best: [11, 12, 1, 2, 3, 4],
-    blurb: "Smoking volcanoes, Mayan ruins and lake villages linked by colorful chicken buses, with cheap Spanish schools and hostels all along the way.",
+    blurb: "Smoking volcanoes, Mayan ruins and lake villages linked by colourful chicken buses, with cheap Spanish schools and hostels all along the way.",
     route: "Antigua, Lake Atitlán, then north to Flores for Tikal. 2 weeks.",
     places: [
       { id: "antigua", name: "Antigua", d: [13, 10, 4, 6], tags: ["culture", "history", "trekking"],
@@ -255,7 +255,7 @@ window.COUNTRIES = [
         highlight: "Mole, mezcal and buzzing markets in the city, plus day trips to the petrified waterfalls of Hierve el Agua and Monte Albán.",
         tip: "Eat in the Mercado 20 de Noviembre grill hall. ADO night buses save a hostel night between cities." },
       { id: "san-cristobal", name: "San Cristóbal de las Casas", d: [14, 12, 6, 4], tags: ["culture", "mountains"],
-        highlight: "A cool highland town of colorful colonial streets, with indigenous Tzotzil villages and the cliffs of Sumidero Canyon nearby.",
+        highlight: "A cool highland town of colourful colonial streets, with indigenous Tzotzil villages and the cliffs of Sumidero Canyon nearby.",
         tip: "Colectivos to nearby villages cost about $1. Bring layers, since nights get cold at this altitude." }
     ] },
   { id: "colombia", name: "Colombia", region: "Latin America", currency: "Colombian peso (COP)", best: [12, 1, 2, 3, 7, 8],
@@ -272,7 +272,7 @@ window.COUNTRIES = [
         highlight: "Hike among towering wax palms in the Cocora valley and tour coffee farms in the green hills of the coffee region.",
         tip: "Willys jeeps to Cocora leave from the main square and cost about $2 each way." },
       { id: "cartagena", name: "Cartagena", d: [17, 14, 5, 6], tags: ["beach", "history", "city"],
-        highlight: "Wander the walled old city's colorful balconies, find street art in Getsemaní and take boat day trips to the Rosario islands.",
+        highlight: "Wander the walled old city's colourful balconies, find street art in Getsemaní and take boat day trips to the Rosario islands.",
         tip: "Stay in Getsemaní for cheaper hostels. Book island boats directly at the dock instead of through street touts." }
     ] },
   { id: "argentina", name: "Argentina", region: "Latin America", currency: "Argentine peso (ARS)", best: [11, 12, 1, 2, 3],
@@ -280,7 +280,7 @@ window.COUNTRIES = [
     route: "Buenos Aires, Mendoza, then fly south to El Chaltén. 3 weeks.",
     places: [
       { id: "buenos-aires", name: "Buenos Aires", d: [20, 19, 5, 6], tags: ["city", "food", "culture"],
-        highlight: "Browse the San Telmo Sunday market, watch tango in the street and eat late-night steak at neighborhood parrillas.",
+        highlight: "Browse the San Telmo Sunday market, watch tango in the street and eat late-night steak at neighbourhood parrillas.",
         tip: "Prices change fast with inflation. Check current exchange options, such as cards and transfer services, before you go." },
       { id: "mendoza", name: "Mendoza", d: [19, 18, 6, 8], tags: ["food", "nature"],
         highlight: "Cycle between Malbec wineries in the sun with the snowy Andes rising behind the vineyards.",
@@ -300,7 +300,7 @@ window.COUNTRIES = [
         highlight: "Walk among Karnak's giant columns, descend into painted tombs in the Valley of the Kings and drift over the West Bank by dawn balloon.",
         tip: "Cross the Nile on the public ferry for a few cents. Entry tickets add up quickly, so pick your temples." },
       { id: "aswan", name: "Aswan", d: [9, 6, 3, 12], tags: ["culture", "nature"],
-        highlight: "Sail the Nile by felucca at sunset and wander the colorfully painted Nubian villages on Elephantine Island.",
+        highlight: "Sail the Nile by felucca at sunset and wander the colourfully painted Nubian villages on Elephantine Island.",
         tip: "Sleep in a Nubian guesthouse on the west bank. Abu Simbel is a long but worthwhile day trip from here." },
       { id: "dahab", name: "Dahab", d: [10, 8, 2, 8], tags: ["beach", "nature", "trekking"],
         highlight: "A laid-back Red Sea town where you snorkel coral reefs straight from the shore and climb Mount Sinai for sunrise.",
@@ -338,7 +338,7 @@ window.COUNTRIES = [
         tip: "The TGM light rail runs from Tunis to Carthage and Sidi Bou Said for under $1, so skip the taxis." },
       { id: "tozeur", name: "Tozeur & Chebika", d: [13, 7, 6, 6], tags: ["offbeat", "nature"],
         highlight: "Palm oases, the shimmering Chott el Djerid salt lake and the mountain oases of Chebika and Tamerza with their waterfalls and canyons.",
-        tip: "Share a 4x4 with other travelers to visit the mountain oases and Star Wars filming sets, and split the cost." },
+        tip: "Share a 4x4 with other travellers to visit the mountain oases and Star Wars filming sets, and split the cost." },
       { id: "matmata", name: "Matmata", d: [14, 7, 5, 4], tags: ["offbeat", "culture"],
         highlight: "Troglodyte Berber homes are dug deep into the ground here, and one of them served as Luke Skywalker's childhood home.",
         tip: "Sleep in an underground guesthouse for a cheap, memorable night. Louages (shared taxis) connect it to Gabès." },
@@ -382,11 +382,11 @@ window.COUNTRIES = [
         tip: "Go early in the morning for the best lemur sightings, and book guides at the park office." }
     ] },
   { id: "malawi", name: "Malawi", region: "Africa & Middle East", currency: "Malawian kwacha (MWK)", best: [5, 6, 7, 8, 9, 10],
-    blurb: "The 'warm heart of Africa', with a freshwater lake as big as a sea, cheap lakeside lodges and few other travelers.",
+    blurb: "The 'warm heart of Africa', with a freshwater lake as big as a sea, cheap lakeside lodges and few other travellers.",
     route: "Lilongwe, Cape Maclear, up the lake to Nkhata Bay, with Zomba Plateau on the way. 2 weeks.",
     places: [
       { id: "cape-maclear", name: "Cape Maclear", d: [10, 7, 4, 6], tags: ["beach", "nature", "offbeat"],
-        highlight: "Snorkel among colorful cichlid fish in clear lake water and kayak to uninhabited islands for a night of camping.",
+        highlight: "Snorkel among colourful cichlid fish in clear lake water and kayak to uninhabited islands for a night of camping.",
         tip: "Lakeside lodges offer camping for a few dollars, and fresh fish dinners are cheap in the village." },
       { id: "nkhata-bay", name: "Nkhata Bay", d: [9, 7, 3, 4], tags: ["beach", "offbeat"],
         highlight: "Cliff jumping into clear water and lazy hammock days in a hilly bay on the northern shore of Lake Malawi.",
@@ -486,7 +486,7 @@ window.COUNTRIES = [
         tip: "Shared taxis leave from city stands for every direction, and they are much cheaper than private drivers." },
       { id: "pamir", name: "Pamir Highway", d: [14, 8, 20, 5], tags: ["offbeat", "mountains", "nature"],
         highlight: "One of the world's great road trips crosses 4,000 m passes and follows the Wakhan Valley along the Afghan border.",
-        tip: "You need a GBAO permit with your e-visa. Share a 4x4 and driver from Khorog with other travelers to split the cost." },
+        tip: "You need a GBAO permit with your e-visa. Share a 4x4 and driver from Khorog with other travellers to split the cost." },
       { id: "fann", name: "Fann Mountains & Iskanderkul", d: [10, 8, 6, 3], tags: ["offbeat", "trekking", "mountains"],
         highlight: "Hike past the Seven Lakes of Marguzor and on multi-day treks to turquoise alpine lakes like Iskanderkul and the Kulikalon basin.",
         tip: "Homestays in the Marguzor villages cost little and include home-cooked meals, so you can trek with a light pack." }
@@ -497,7 +497,7 @@ window.COUNTRIES = [
     places: [
       { id: "almaty", name: "Almaty", d: [14, 10, 3, 5], tags: ["city", "mountains"],
         highlight: "Leafy avenues, the Green Bazaar and day hikes from Medeu or up to the turquoise Big Almaty Lake in the mountains.",
-        tip: "Use Yandex Go for cheap taxis. Bus 12 runs from the center to the mountains at Medeu." },
+        tip: "Use Yandex Go for cheap taxis. Bus 12 runs from the centre to the mountains at Medeu." },
       { id: "charyn", name: "Charyn Canyon", d: [15, 9, 12, 4], tags: ["nature", "offbeat"],
         highlight: "Walk through the Valley of Castles, a red rock canyon often compared to a mini Grand Canyon, down to the Charyn river.",
         tip: "Combine it with Kolsai Lakes on a 2 or 3 day shared tour from Almaty to split transport costs." },
@@ -573,7 +573,7 @@ window.COUNTRIES = [
     route: "Skopje, Matka Canyon, then west via Mavrovo to Lake Ohrid. 1 week.",
     places: [
       { id: "skopje", name: "Skopje", d: [13, 10, 3, 3], tags: ["city", "history"],
-        highlight: "An eccentric center packed with giant statues, the Old Bazaar's mosques and teahouses, and kayaking in nearby Matka Canyon.",
+        highlight: "An eccentric centre packed with giant statues, the Old Bazaar's mosques and teahouses, and kayaking in nearby Matka Canyon.",
         tip: "Burek and yogurt make a cheap breakfast. Bus 60 goes to Matka Canyon, an easy day trip from Skopje." },
       { id: "ohrid", name: "Ohrid", d: [14, 11, 4, 3], tags: ["history", "beach", "culture"],
         highlight: "Byzantine churches cling to cliffs above a clear lake, with lazy beach days and swims along its shore.",
@@ -593,7 +593,7 @@ window.COUNTRIES = [
         highlight: "A Saxon town where roof windows look down like 'eyes', with fortified Saxon churches in villages nearby.",
         tip: "Drive or tour the Transfăgărășan road, which is usually open July to October, and share the car hire." },
       { id: "maramures", name: "Maramureș", d: [16, 12, 5, 3], tags: ["offbeat", "culture"],
-        highlight: "Tall wooden churches, the colorful Merry Cemetery and village life still moving at the pace of horse carts.",
+        highlight: "Tall wooden churches, the colourful Merry Cemetery and village life still moving at the pace of horse carts.",
         tip: "Stay in a farm guesthouse that serves home-made food. The Mocănița steam train runs in summer." },
       { id: "danube-delta", name: "Danube Delta", d: [17, 13, 8, 6], tags: ["offbeat", "nature"],
         highlight: "Paddle through reed-lined channels full of pelicans and herons in Europe's largest wetland, staying in quiet fishing villages.",
@@ -611,7 +611,7 @@ window.COUNTRIES = [
         tip: "Go on a weekday to avoid the crowds. Mountain huts offer cheap bunks and simple meals." },
       { id: "plovdiv", name: "Plovdiv", d: [14, 12, 2, 3], tags: ["history", "culture"],
         highlight: "A Roman theatre still used for summer concerts, a hilly old town and the creative bars of the Kapana district.",
-        tip: "The old town's colorful houses are best seen on foot at sunset, and walking is free." },
+        tip: "The old town's colourful houses are best seen on foot at sunset, and walking is free." },
       { id: "veliko-tarnovo", name: "Veliko Tarnovo", d: [13, 11, 2, 4], tags: ["history"],
         highlight: "Tsarevets fortress towers above a river gorge, with the old merchant village of Arbanasi a short walk away.",
         tip: "Stay a night to see the fortress sound and light show, which you can watch for free from the streets." }
@@ -638,7 +638,7 @@ window.COUNTRIES = [
     route: "Quito, Mindo, the Quilotoa Loop, Baños, then Cuenca. 2 to 3 weeks.",
     places: [
       { id: "quito", name: "Quito", d: [12, 9, 2, 5], tags: ["city", "history", "mountains"],
-        highlight: "Wander a UNESCO-listed colonial center, ride the TelefériQo up Pichincha volcano and straddle the equator line just outside town.",
+        highlight: "Wander a UNESCO-listed colonial centre, ride the TelefériQo up Pichincha volcano and straddle the equator line just outside town.",
         tip: "City buses cost cents. Use taxis or ride apps at night rather than walking." },
       { id: "quilotoa", name: "Quilotoa Loop", d: [15, 7, 4, 3], tags: ["offbeat", "trekking", "mountains"],
         highlight: "A 3 or 4 day village-to-village hike through Andean farmland, ending at the rim of a turquoise crater lake.",
@@ -661,7 +661,7 @@ window.COUNTRIES = [
         highlight: "Sled down the black slopes of Cerro Negro on a volcano boarding trip, then walk on the white roof of the cathedral.",
         tip: "Book volcano boarding through a hostel. Fritanga street stalls serve cheap grilled dinners." },
       { id: "granada", name: "Granada", d: [10, 8, 3, 5], tags: ["history", "culture"],
-        highlight: "A colorful colonial town, kayaking among the isletas of Lake Nicaragua and a night look at Masaya volcano's glowing lava.",
+        highlight: "A colourful colonial town, kayaking among the isletas of Lake Nicaragua and a night look at Masaya volcano's glowing lava.",
         tip: "Chicken buses to Masaya cost under $1 and leave regularly from near the market." },
       { id: "ometepe", name: "Ometepe", d: [10, 8, 5, 5], tags: ["nature", "trekking"],
         highlight: "Twin volcanoes rise out of Lake Nicaragua on this island of beaches, farm stays and jungle waterfalls.",
@@ -696,7 +696,7 @@ const MORE_PLACES = {
   laos: [
     { id: "thakhek", name: "Thakhek Loop", d: [8, 8, 8, 4], tags: ["offbeat", "nature"],
       highlight: "A 3 or 4 day motorbike loop through karst country that ends at Kong Lor, a river cave stretching 7 km underground.",
-      tip: "Rent bikes in Thakhek town. Boat trips through Kong Lor are priced per boat, so share one with other travelers to cut the cost." },
+      tip: "Rent bikes in Thakhek town. Boat trips through Kong Lor are priced per boat, so share one with other travellers to cut the cost." },
     { id: "si-phan-don", name: "4,000 Islands", d: [8, 8, 4, 4], tags: ["nature", "beach"],
       highlight: "Swing in a hammock on Don Det or Don Khon, look for rare river dolphins and feel the spray at Khone Phapheng falls.",
       tip: "Bikes cost about $1 a day to explore the islands. Don Khon is quieter than Don Det if you want calm nights." }
@@ -783,7 +783,7 @@ const MORE_PLACES = {
   ],
   morocco: [
     { id: "essaouira", name: "Essaouira", d: [13, 10, 4, 3], tags: ["beach", "culture"],
-      highlight: "A windswept Atlantic port with blue fishing boats, a relaxed medina and grilled sardines straight from the harbor.",
+      highlight: "A windswept Atlantic port with blue fishing boats, a relaxed medina and grilled sardines straight from the harbour.",
       tip: "Buy fish at the port and have it grilled at the stalls for a few dollars, cheaper than any restaurant." },
     { id: "todra", name: "Todra Gorge", d: [11, 9, 6, 3], tags: ["trekking", "nature", "offbeat"],
       highlight: "Hike between 300-metre canyon walls, try rock climbing and visit Berber villages near the Dadès valley.",

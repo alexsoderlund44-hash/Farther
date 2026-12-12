@@ -83,6 +83,8 @@
   function labels(ms, w, h, opts) {
     const num = opts.numbered !== false, half = num ? 12 : 6, r = num ? 15 : 9;
     const boxes = ms.map(m => [m.sx - half, m.sy - half, m.sx + half, m.sy + half]), out = [];
+    // Keep names clear of the zoom buttons in the top right corner of an interactive map.
+    if (!opts.still) boxes.push([w - 52, 0, w, 124]);
     const hit = b => b[0] < 2 || b[2] > w - 2 || b[1] < 2 || b[3] > h - 2 || boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
     const order = ms.slice().sort((a, b) => (b.p.weight || 0) - (a.p.weight || 0));
     for (const m of order) {
