@@ -253,11 +253,15 @@
     const styleOf = c => { const n = {}; placesOf(c).forEach(d => d.tags.forEach(t => { n[t] = (n[t] || 0) + 1; }));
       const top = Object.keys(n).filter(t => STYLE_WORDS[t]).sort((a, b) => n[b] - n[a]).slice(0, 2).map(t => STYLE_WORDS[t]);
       const s = top.join(" and "); return s.charAt(0).toUpperCase() + s.slice(1); };
+    const cc = $("#hm-count-c"), rc = $("#hm-count-r");
+    if (cc) cc.textContent = C.length; if (rc && ROUTE_LIST.length) rc.textContent = ROUTE_LIST.length;
+    if ($("#hm-dest")) {
     $("#hm-dest-eyebrow").textContent = pool.some(c => c.best.includes(m)) ? `Cheap and in season in ${MONTHS_LONG[m - 1]}` : "Cheap and popular";
     $("#hm-dest").innerHTML = picks.map(c => `<a class="hm-card" href="#country-${c.id}" aria-label="${esc(c.name)}, from ${money(fromCost(c))} a day">
         <span class="hm-photo">${art({ id: c.id, tags: [] })}</span>
         <span class="hm-body"><span class="hm-name">${esc(c.name)}</span><span class="hm-price">From <strong class="num">${money(fromCost(c))}</strong>/day</span>
         <span class="hm-style">${esc(styleOf(c))}</span></span></a>`).join("");
+    }
     renderHomeTrips();
     initHomeSearch();
     initFinder();
@@ -286,7 +290,7 @@
     const n = (t.stops || []).length;
     el.hidden = false;
     el.innerHTML = `<p><span class="muted">Welcome back.</span> Pick up <a href="#trip-${esc(t.id)}"><strong>${esc(t.name || "your trip")}</strong></a>${n ? ` <span class="muted">(${plural(n, "stop")})</span>` : ""}</p>
-      <a class="hm-link" href="#plan">${list.length > 1 ? `All ${list.length} trips` : "My Trips"} <span aria-hidden="true">→</span></a>`;
+      <a class="hm-link" href="#plan">${list.length > 1 ? `All ${list.length} trips` : "My Trips"}</a>`;
   }
   // Hero search: countries and places from the same data as Explore, with suggestions as you type.
   function initHomeSearch() {
@@ -361,8 +365,9 @@
     $(".fd-cur", f).textContent = CUR === "USD" ? "$" : CUR;
     if (finderReady()) { $("#fd-budget").value = Math.round(finder.budget); $("#fd-days").value = finder.days; }
     const tags = new Set(finder.tags);
-    $("#fd-tags").innerHTML = `<span class="finder-into">Into:</span>` + finderTagChips([...tags], "data-fd-tag");
-    $("#fd-tags").addEventListener("click", e => {
+    const tagBox = $("#fd-tags");
+    if (tagBox) tagBox.innerHTML = `<span class="finder-into">Into:</span>` + finderTagChips([...tags], "data-fd-tag");
+    if (tagBox) tagBox.addEventListener("click", e => {
       const b = e.target.closest("[data-fd-tag]"); if (!b) return;
       const t = b.dataset.fdTag; tags.has(t) ? tags.delete(t) : tags.add(t); b.setAttribute("aria-pressed", tags.has(t));
     });

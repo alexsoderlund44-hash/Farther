@@ -47,6 +47,14 @@
           <a class="btn hm-cta-main" href="#explore">Explore destinations</a>
           <a class="btn ghost hm-cta-alt" href="#plan/new">Start planning</a>
         </div>
+        <form class="hm-quick" id="finder-form" novalidate aria-label="Where can your budget take you?">
+          <p class="hm-quick-q">Where can your budget take you?</p>
+          <div class="hm-quick-row">
+            <label class="hm-qf"><span>Budget <span class="fd-cur">$</span></span><input id="fd-budget" type="number" inputmode="numeric" min="100" step="50" placeholder="1500"></label>
+            <label class="hm-qf hm-qf-days"><span>Days</span><input id="fd-days" type="number" inputmode="numeric" min="3" max="180" placeholder="21"></label>
+            <button class="btn" type="submit">Show me where</button>
+          </div>
+        </form>
       </div>
       <div class="hero-stage">
         <div class="hero-cards" id="hero-cards"></div>
@@ -55,57 +63,12 @@
 
     <div class="hm-back" id="hm-back" hidden></div>
 
-    <section class="hm-finder" aria-labelledby="finder-title">
-      <form class="finder" id="finder-form" novalidate>
-        <div class="finder-head">
-          <h2 class="finder-title" id="finder-title">Where can your budget take you?</h2>
-          <p class="muted">Tell us your budget and how long you want to go. We'll show the countries where it works.</p>
-        </div>
-        <div class="finder-row">
-          <div class="field fd-budget"><label for="fd-budget">Budget <span class="muted">(<span class="fd-cur">$</span>, before flights)</span></label><input id="fd-budget" type="number" inputmode="numeric" min="100" step="50" placeholder="1500"></div>
-          <div class="field fd-days"><label for="fd-days">Days</label><input id="fd-days" type="number" inputmode="numeric" min="3" max="180" placeholder="21"></div>
-          <button class="btn" type="submit">Show me where</button>
-        </div>
-        <div class="finder-tags" role="group" aria-label="What you're into (optional)" id="fd-tags"></div>
-        <p class="finder-alt">Already know where? <a href="#calculator">See how long your money lasts there</a></p>
-      </form>
-    </section>
-
-    <section class="hm-how" aria-label="How Farther works">
-      <a class="hm-step" href="#explore"><span class="hm-step-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></span><span><strong>Explore</strong><small>Find places that fit your budget and style, with real daily costs.</small></span></a>
-      <a class="hm-step" href="#itineraries"><span class="hm-step-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg></span><span><strong>Plan</strong><small>Build your own route or start from a ready-made one.</small></span></a>
-      <a class="hm-step" href="#track"><span class="hm-step-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19h16M7 16V10m5 6V6m5 10v-4"/></svg></span><span><strong>Track</strong><small>Log what you spend and see how long your money lasts.</small></span></a>
-    </section>
-
-    <section class="hm-section" aria-labelledby="hm-dest-title">
-      <div class="section-head">
-        <div>
-          <p class="eyebrow" id="hm-dest-eyebrow">Cheap and in season</p>
-          <h2 id="hm-dest-title">Good value right now</h2>
-        </div>
-        <a class="hm-link" href="#explore">All destinations</a>
-      </div>
-      <div class="hm-dest" id="hm-dest"></div>
-    </section>
-
-    <section class="hm-section" aria-labelledby="hm-trips-title">
-      <div class="section-head">
-        <div>
-          <p class="eyebrow">Ready-made trips</p>
-          <h2 id="hm-trips-title">Routes already worked out</h2>
-        </div>
-        <a class="hm-link" href="#itineraries">All itineraries</a>
-      </div>
-      <div class="hm-trips" id="hm-trips"></div>
-    </section>
-
-    <section class="hm-final" aria-labelledby="hm-final-title">
-      <div>
-        <h2 id="hm-final-title">Your next trip starts with a number.</h2>
-        <p>Set a budget, add your stops and see what the whole trip costs, day by day.</p>
-      </div>
-      <div class="hm-final-act"><a class="btn" href="#plan/new">Start planning</a><a class="btn ghost" href="#calculator">How long can I travel?</a></div>
-    </section>
+    <nav class="hm-tabs" aria-label="Where to start">
+      <a class="hm-tab" href="#explore"><span class="hm-tab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></span><strong>Explore destinations</strong><small><span id="hm-count-c">157</span> countries with real daily costs</small></a>
+      <a class="hm-tab" href="#itineraries"><span class="hm-tab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg></span><strong>Trip ideas</strong><small><span id="hm-count-r">53</span> routes already worked out</small></a>
+      <a class="hm-tab" href="#calculator"><span class="hm-tab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2m3 0h3M8 16h2m3 0h3"/></svg></span><strong>How long can I travel?</strong><small>See how many days your money covers</small></a>
+      <a class="hm-tab" href="#plan"><span class="hm-tab-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19h16M7 16V10m5 6V6m5 10v-4"/></svg></span><strong>My trips</strong><small>Plan your route and track what you spend</small></a>
+    </nav>
   </section>
 
   <!-- EXPLORE -->
