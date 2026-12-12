@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Page not found · Farther</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Figtree:wght@500;700&display=swap">
+<style>
+:root { --bg: #ffd23f; --card: #fffaf0; --ink: #2a1608; --muted: #5b4632; --accent: #bd4400; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1a1009; --card: #2a1b10; --ink: #fff3e2; --muted: #cdb89c; --accent: #ffa564; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--ink); font: 500 1.05rem/1.5 Figtree, system-ui, sans-serif; }
+main { width: 100%; max-width: 560px; background: var(--card); border: 2px solid var(--ink); border-radius: 28px; box-shadow: 8px 8px 0 var(--ink); padding: 32px 28px; }
+h1 { font: 800 clamp(1.8rem, 6vw, 2.5rem)/1.05 Unbounded, system-ui, sans-serif; margin: 20px 0 12px; letter-spacing: -.01em; }
+p { margin: 0 0 18px; color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+a { color: var(--accent); font-weight: 700; }
+.btn { display: inline-block; text-decoration: none; padding: 12px 20px; border-radius: 999px; border: 2px solid var(--ink); color: var(--ink); background: var(--card); min-height: 44px; }
+.btn.main { background: var(--ink); color: var(--card); }
+#guess[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 40 40" width="56" height="56" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#ffc83d" stroke="#2a1608" stroke-width="2.5"/><path d="M9 21.5 31 12 24.5 30 20.5 23.5Z" fill="#f26b1d" stroke="#2a1608" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 23.5 31 12" stroke="#2a1608" stroke-width="2" stroke-linecap="round"/></svg>
+  <h1>This page went off the map</h1>
+  <p>The address may have a typo, or the page has moved. Everything on Farther starts from the home page.</p>
+  <p id="guess" hidden>Looking for <a id="guess-link" href="#"></a>?</p>
+  <div class="links">
+    <a class="btn main" data-to="">Go to the home page</a>
+    <a class="btn" data-to="#explore">Explore countries</a>
+    <a class="btn" data-to="destinations/">All destination guides</a>
+  </div>
+</main>
+<script>
+(function () {
+  var base = "/Farther/";
+  if (location.pathname.toLowerCase().indexOf(base.toLowerCase()) !== 0) base = "/";
+  document.querySelectorAll("[data-to]").forEach(function (a) { a.href = base + a.getAttribute("data-to"); });
+  var ids = {"vietnam":"Vietnam","laos":"Laos","thailand":"Thailand","cambodia":"Cambodia","indonesia":"Indonesia","nepal":"Nepal","india":"India","sri-lanka":"Sri Lanka","kyrgyzstan":"Kyrgyzstan","georgia":"Georgia","albania":"Albania","poland":"Poland","morocco":"Morocco","peru":"Peru","bolivia":"Bolivia","guatemala":"Guatemala","mexico":"Mexico","colombia":"Colombia","argentina":"Argentina","egypt":"Egypt","jordan":"Jordan","tunisia":"Tunisia","ethiopia":"Ethiopia","madagascar":"Madagascar","malawi":"Malawi","philippines":"Philippines","malaysia":"Malaysia","taiwan":"Taiwan","mongolia":"Mongolia","uzbekistan":"Uzbekistan","tajikistan":"Tajikistan","kazakhstan":"Kazakhstan","pakistan":"Pakistan","armenia":"Armenia","bosnia":"Bosnia and Herzegovina","montenegro":"Montenegro","north-macedonia":"North Macedonia","romania":"Romania","bulgaria":"Bulgaria","turkey":"Turkey","ecuador":"Ecuador","nicaragua":"Nicaragua","honduras":"Honduras","myanmar":"Myanmar","singapore":"Singapore","timor-leste":"Timor-Leste","japan":"Japan","south-korea":"South Korea","china":"China","bangladesh":"Bangladesh","bhutan":"Bhutan","maldives":"Maldives","afghanistan":"Afghanistan","turkmenistan":"Turkmenistan","azerbaijan":"Azerbaijan","iran":"Iran","iraq":"Iraq","lebanon":"Lebanon","syria":"Syria","israel":"Israel","palestine":"Palestine","oman":"Oman","uae":"United Arab Emirates","saudi-arabia":"Saudi Arabia","yemen":"Yemen","portugal":"Portugal","spain":"Spain","france":"France","italy":"Italy","greece":"Greece","germany":"Germany","uk":"United Kingdom","ireland":"Ireland","netherlands":"Netherlands","belgium":"Belgium","switzerland":"Switzerland","austria":"Austria","czechia":"Czechia","slovakia":"Slovakia","hungary":"Hungary","slovenia":"Slovenia","croatia":"Croatia","serbia":"Serbia","kosovo":"Kosovo","moldova":"Moldova","ukraine":"Ukraine","russia":"Russia","belarus":"Belarus","lithuania":"Lithuania","latvia":"Latvia","estonia":"Estonia","finland":"Finland","sweden":"Sweden","norway":"Norway","denmark":"Denmark","iceland":"Iceland","malta":"Malta","cyprus":"Cyprus","algeria":"Algeria","libya":"Libya","sudan":"Sudan","kenya":"Kenya","tanzania":"Tanzania","uganda":"Uganda","rwanda":"Rwanda","south-africa":"South Africa","namibia":"Namibia","botswana":"Botswana","zimbabwe":"Zimbabwe","zambia":"Zambia","mozambique":"Mozambique","ghana":"Ghana","senegal":"Senegal","nigeria":"Nigeria","cameroon":"Cameroon","benin":"Benin","togo":"Togo","ivory-coast":"Côte d'Ivoire","sierra-leone":"Sierra Leone","gambia":"The Gambia","mali":"Mali","gabon":"Gabon","dr-congo":"DR Congo","angola":"Angola","eswatini":"Eswatini","lesotho":"Lesotho","mauritius":"Mauritius","seychelles":"Seychelles","cape-verde":"Cape Verde","djibouti":"Djibouti","eritrea":"Eritrea","somalia":"Somalia","sao-tome":"São Tomé and Príncipe","usa":"United States","canada":"Canada","belize":"Belize","el-salvador":"El Salvador","costa-rica":"Costa Rica","panama":"Panama","cuba":"Cuba","dominican-republic":"Dominican Republic","jamaica":"Jamaica","haiti":"Haiti","trinidad-tobago":"Trinidad and Tobago","chile":"Chile","brazil":"Brazil","uruguay":"Uruguay","paraguay":"Paraguay","venezuela":"Venezuela","guyana":"Guyana","suriname":"Suriname","australia":"Australia","new-zealand":"New Zealand","fiji":"Fiji","papua-new-guinea":"Papua New Guinea","samoa":"Samoa","vanuatu":"Vanuatu"};
+  var last = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "").toLowerCase().replace(/\.html?$/, "").replace(/[\s_]+/g, "-");
+  var hit = ids[last] ? last : Object.keys(ids).find(function (k) { return last.length > 3 && (k.indexOf(last) === 0 || ids[k].toLowerCase().replace(/\s+/g, "-") === last); });
+  if (hit) { var g = document.getElementById("guess-link"); g.textContent = ids[hit]; g.href = base + "destinations/" + hit + ".html"; document.getElementById("guess").hidden = false; }
+})();
+</script>
+</body>
+</html>

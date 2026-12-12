@@ -92,7 +92,7 @@ window.addCountries([
     route: "Ashgabat, the Darvaza crater, then Merv. 5 days, usually on a guided transit or tour visa.",
     places: [
       ["ashgabat", "Ashgabat", [30, 10, 5, 10], "city offbeat", "A surreal capital of white marble buildings, golden statues and wide, empty boulevards lit up at night.", "A tour or letter of invitation is required for most visas. Photography rules are strict, so ask before snapping government buildings.", "Ashgabat"],
-      ["darvaza", "Darvaza Gas Crater", [30, 10, 30, 5], "offbeat nature", "The 'Door to Hell', a burning gas crater glowing orange in the middle of the Karakum Desert.", "Camp beside it overnight; it's most dramatic after dark. Sharing a 4x4 and yurt camp with other travelers cuts the cost."],
+      ["darvaza", "Darvaza Gas Crater", [30, 10, 30, 5], "offbeat nature", "The 'Door to Hell', a burning gas crater glowing orange in the middle of the Karakum Desert.", "Camp beside it overnight; it's most dramatic after dark. Sharing a 4x4 and yurt camp with other travellers cuts the cost."],
       ["merv", "Merv", [25, 8, 10, 8], "history offbeat", "The sprawling, wind-worn ruins of one of the largest cities on the Silk Road, with mud-brick fortresses and a domed mausoleum.", "Stay in nearby Mary and visit early before the heat. Bring water and a hat, as there is little shade across the site.", "Merv"]
     ] },
   { id: "azerbaijan", name: "Azerbaijan", region: "Caucasus", currency: "Azerbaijani manat (AZN)", best: [4, 5, 6, 9, 10], w: "Sheki Khan's Palace",
@@ -181,7 +181,7 @@ window.addCountries([
     places: [
       ["alula", "AlUla & Hegra", [50, 15, 15, 25], "history nature offbeat", "Monumental Nabataean tombs carved into rock at Hegra, surrounded by sandstone canyons and strange rock formations.", "Hegra entry is by timed tour; book ahead. Many canyon viewpoints and Elephant Rock are free to visit.", "Hegra (Mada'in Salih)"],
       ["jeddah", "Jeddah", [40, 12, 6, 5], "history city", "Coral-stone tower houses with wooden balconies in the UNESCO-listed old Al-Balad district, and a breezy Red Sea corniche.", "Al-Balad is best explored in the evening, when the heat drops and food stalls open along the lanes.", "Al-Balad, Jeddah"],
-      ["riyadh", "Riyadh & Edge of the World", [40, 12, 8, 8], "city nature", "The mud-brick ruins of old Diriyah and the sheer cliffs of the Edge of the World, a day trip from Riyadh.", "You need a 4x4 or tour to reach the cliffs. Splitting a rental with other travelers keeps it cheap.", "Diriyah"]
+      ["riyadh", "Riyadh & Edge of the World", [40, 12, 8, 8], "city nature", "The mud-brick ruins of old Diriyah and the sheer cliffs of the Edge of the World, a day trip from Riyadh.", "You need a 4x4 or tour to reach the cliffs. Splitting a rental with other travellers keeps it cheap.", "Diriyah"]
     ] },
   { id: "yemen", name: "Yemen", region: "Middle East", currency: "Yemeni rial (YER)", best: [10, 11, 12, 1, 2, 3], w: "Socotra",
     advisory: "Most governments advise against all travel to Yemen because of civil war. Socotra Island is reached by occasional tour charters and is considered separately by some operators.",

@@ -5,7 +5,7 @@ window.addCountries([
     route: "Lisbon, Sintra, Porto, then down to the Algarve. 2 weeks.",
     places: [
       ["lisbon", "Lisbon", [30, 20, 6, 6], "city food history", "Rattle up steep hills on Tram 28, watch the sun set from a miradouro viewpoint and eat warm pastéis de nata in the lanes of Alfama.", "Eat the prato do dia (dish of the day) at lunch for the best value, and walk or ride trams instead of taking taxis.", "Alfama"],
-      ["porto", "Porto", [27, 19, 4, 6], "city food", "Stroll Ribeira's riverside quay, cross the double-decker Dom Luís I bridge and sip tawny in the port cellars of Vila Nova de Gaia.", "Many port lodges in Gaia offer cheap tastings. Fill up on a francesinha sandwich or a bifana from a neighborhood café.", "Ribeira (Porto)"],
+      ["porto", "Porto", [27, 19, 4, 6], "city food", "Stroll Ribeira's riverside quay, cross the double-decker Dom Luís I bridge and sip tawny in the port cellars of Vila Nova de Gaia.", "Many port lodges in Gaia offer cheap tastings. Fill up on a francesinha sandwich or a bifana from a neighbourhood café.", "Ribeira (Porto)"],
       ["algarve", "Lagos & the Algarve", [30, 20, 6, 5], "beach trekking", "Kayak into sea caves at Ponta da Piedade, swim below golden cliffs and hike the Seven Hanging Valleys trail along the Algarve coast.", "Visit in May, June or September for half-price beds in Lagos hostels and warm water without the August crowds.", "Ponta da Piedade"],
       ["azores", "Azores", [32, 20, 15, 5], "offbeat nature trekking", "Mid-Atlantic volcanic islands with the twin crater lakes of Sete Cidades, natural hot springs in Furnas and whale watching from São Miguel.", "Budget flights from Lisbon are often cheap. Rent a car to explore São Miguel, and soak in free hot springs where you find them.", "Sete Cidades"]
     ] },
@@ -24,7 +24,7 @@ window.addCountries([
     route: "Paris, Lyon, Provence and the Alps around Chamonix. 2 weeks.",
     places: [
       ["paris", "Paris", [49, 26, 6, 10], "city culture food", "See the Louvre and the Eiffel Tower, climb the steps of Montmartre and picnic on baguettes and cheese along the banks of the Seine.", "Museums are free on some first Sundays, and for under-26 EU residents. Bakery sandwiches and market picnics beat café prices.", "Eiffel Tower"],
-      ["lyon", "Lyon", [38, 23, 5, 5], "food city history", "France's food capital, with cozy bouchon restaurants, secret traboule passageways through Vieux Lyon and Roman theatres on Fourvière hill.", "Lunch set menus are much cheaper than dinner, even at well-known bouchons. Browse Les Halles Paul Bocuse for picnic treats.", "Vieux Lyon"],
+      ["lyon", "Lyon", [38, 23, 5, 5], "food city history", "France's food capital, with cosy bouchon restaurants, secret traboule passageways through Vieux Lyon and Roman theatres on Fourvière hill.", "Lunch set menus are much cheaper than dinner, even at well-known bouchons. Browse Les Halles Paul Bocuse for picnic treats.", "Vieux Lyon"],
       ["provence", "Provence", [38, 21, 10, 4], "nature culture", "Purple lavender fields, hilltop villages like Gordes and the turquoise river of the Verdon Gorge, a great place to hike or kayak.", "Lavender blooms late June to July. Regional buses are cheap, and village markets sell everything you need for a picnic.", "Gorges du Verdon"],
       ["chamonix", "Chamonix", [43, 23, 6, 10], "mountains trekking", "Wake up to Mont Blanc views in a mountain town that marks the start of the Tour du Mont Blanc, the Alps' classic long hike.", "Mountain refuges and campsites are the budget beds. Many valley hikes start straight from town, no cable car needed.", "Chamonix"]
     ] },
@@ -116,7 +116,7 @@ window.addCountries([
     route: "Bratislava, the High Tatras and Slovak Paradise. 1 week.",
     places: [
       ["bratislava", "Bratislava", [22, 15, 4, 4], "city history", "Pastel squares, quirky bronze statues and a white castle overlooking the Danube fill this compact, walkable old town.", "An easy cheap stop between Vienna and Budapest, with trains and buses linking all three for little money.", "Bratislava Castle"],
-      ["high-tatras", "High Tatras", [22, 15, 5, 3], "mountains trekking", "Hike between alpine lakes like Štrbské Pleso and cozy huts in Europe's smallest high mountain range.", "Mountain huts serve cheap hot meals. The little electric train links the resorts, so you don't need a car.", "High Tatras"],
+      ["high-tatras", "High Tatras", [22, 15, 5, 3], "mountains trekking", "Hike between alpine lakes like Štrbské Pleso and cosy huts in Europe's smallest high mountain range.", "Mountain huts serve cheap hot meals. The little electric train links the resorts, so you don't need a car.", "High Tatras"],
       ["slovak-paradise", "Slovak Paradise", [20, 14, 5, 3], "offbeat trekking nature", "Climb ladders and chains up narrow gorges beside waterfalls, the most fun day hike in Slovakia's national parks.", "Trails are one-way in places; follow the arrows. Stay in a guesthouse in Podlesok or Čingov for easy trail access.", "Slovak Paradise National Park"]
     ] },
   { id: "hungary", name: "Hungary", region: "Europe", currency: "Hungarian forint (HUF)", best: [4, 5, 6, 9, 10], w: "Hungarian Parliament Building",
@@ -179,7 +179,7 @@ window.addCountries([
     ] },
   { id: "russia", name: "Russia", region: "Europe", currency: "Russian ruble (RUB)", best: [6, 7, 8, 9], w: "Saint Basil's Cathedral",
     advisory: "Most Western governments advise against all travel to Russia because of the war in Ukraine and the risk of arbitrary detention. Western bank cards don't work there.",
-    blurb: "Moscow, St Petersburg and the Trans-Siberian railway, currently off-limits for many travelers because of official travel warnings.",
+    blurb: "Moscow, St Petersburg and the Trans-Siberian railway, currently off-limits for many travellers because of official travel warnings.",
     route: "St Petersburg, Moscow and the Trans-Siberian to Lake Baikal. 3 weeks, if travel becomes viable.",
     places: [
       ["moscow", "Moscow", [20, 12, 2, 6], "city history", "Red Square, the onion domes of St Basil's Cathedral and metro stations decorated like palaces.", "Ride the metro to see the stations; one fare covers any distance. Check your government's travel advice before planning.", "Red Square"],
@@ -191,7 +191,7 @@ window.addCountries([
     blurb: "Soviet-era Minsk, restored castles and old-growth forest, rarely visited and currently under strong travel warnings.",
     route: "Minsk, Mir and Nesvizh castles, then Brest. 5 days.",
     places: [
-      ["minsk", "Minsk", [15, 10, 2, 3], "city offbeat", "Grand Stalinist avenues, spotless parks and Soviet-era monuments in a capital few travelers have seen.", "Bring cash; foreign cards often don't work. Check your government's travel advice before planning any visit.", "Minsk"],
+      ["minsk", "Minsk", [15, 10, 2, 3], "city offbeat", "Grand Stalinist avenues, spotless parks and Soviet-era monuments in a capital few travellers have seen.", "Bring cash; foreign cards often don't work. Check your government's travel advice before planning any visit.", "Minsk"],
       ["mir", "Mir & Nesvizh Castles", [15, 9, 5, 5], "history offbeat", "Two restored castles of the Radziwiłł family, Mir with its red-brick towers and Nesvizh with its palace and parkland.", "Visit both on one day trip from Minsk. Buses run to both towns, but a tour saves time.", "Mir Castle Complex"],
       ["brest", "Brest", [15, 9, 3, 3], "history offbeat", "The WWII Brest Fortress memorial and the edge of Belovezhskaya Pushcha, an old-growth forest home to European bison.", "The forest is shared with Poland's Białowieża, which is a safer and easier way to see it under current advice."]
     ] },
@@ -243,17 +243,17 @@ window.addCountries([
       ["tromso", "Tromsø", [48, 30, 10, 15], "nature city", "An Arctic city famous for northern lights in winter and midnight sun in summer, ringed by fjords and mountains.", "Chase the aurora yourself by bus to dark spots outside town. Hike up to the Fjellheisen viewpoint instead of riding.", "Tromsø"]
     ] },
   { id: "denmark", name: "Denmark", region: "Europe", currency: "Danish krone (DKK)", best: [5, 6, 7, 8, 9], w: "Nyhavn",
-    blurb: "Bikes, harbor swims and Danish design in an expensive but easy country, with free nature shelters for camping.",
+    blurb: "Bikes, harbour swims and Danish design in an expensive but easy country, with free nature shelters for camping.",
     route: "Copenhagen and the white cliffs of Møn. 4 days.",
     places: [
-      ["copenhagen", "Copenhagen", [50, 30, 6, 4], "city food", "Colorful Nyhavn harbor, free harbor baths for a swim and the alternative streets of Christiania.", "Swim in the free harbor baths. Street food markets are cheaper than restaurants, and bikes beat public transport.", "Nyhavn"],
+      ["copenhagen", "Copenhagen", [50, 30, 6, 4], "city food", "Colorful Nyhavn harbour, free harbour baths for a swim and the alternative streets of Christiania.", "Swim in the free harbour baths. Street food markets are cheaper than restaurants, and bikes beat public transport.", "Nyhavn"],
       ["mon", "Møns Klint", [44, 27, 13, 2], "offbeat nature", "White chalk cliffs above a turquoise Baltic sea, beech forest trails and dark sky stargazing on the island of Møn.", "Free basic wooden shelters across Denmark can be used for overnight camping. Bring food, as shops are few.", "Møns Klint"]
     ] },
   { id: "iceland", name: "Iceland", region: "Europe", currency: "Icelandic króna (ISK)", best: [6, 7, 8, 9], w: "Skógafoss",
     blurb: "Waterfalls, glaciers and hot rivers, very expensive but possible on a budget with campsites, supermarkets and road trips.",
     route: "Reykjavík, the Golden Circle and the south coast, or the full Ring Road. 10 days.",
     places: [
-      ["reykjavik", "Reykjavík", [68, 34, 10, 6], "city", "A colorful small capital with geothermal pools, the Hallgrímskirkja church and the start of every Ring Road trip.", "Shop at Bónus supermarkets. Bring a water bottle; tap water is excellent. Local swimming pools are cheap.", "Reykjavík"],
+      ["reykjavik", "Reykjavík", [68, 34, 10, 6], "city", "A colourful small capital with geothermal pools, the Hallgrímskirkja church and the start of every Ring Road trip.", "Shop at Bónus supermarkets. Bring a water bottle; tap water is excellent. Local swimming pools are cheap.", "Reykjavík"],
       ["south-coast", "Iceland's South Coast", [41, 27, 31, 3], "nature trekking", "Walk behind Seljalandsfoss, stand on black sand beaches at Reynisfjara and watch icebergs drift in Jökulsárlón glacier lagoon.", "Campervans or campsites save a lot over guesthouses. Cook your own food, as roadside restaurants are expensive.", "Jökulsárlón"],
       ["landmannalaugar", "Landmannalaugar", [41, 27, 19, 3], "offbeat trekking nature", "Rhyolite mountains streaked in red and gold, a natural hot spring to soak in and the start of the Laugavegur trail.", "Highland buses run only in summer. Camp at Landmannalaugar and bring your own food, since there's little to buy.", "Landmannalaugar"]
     ] },

@@ -2,6 +2,8 @@
   "use strict";
 
   const D = window.DESTINATIONS = window.buildDestinations();
+  // Partner links are switched off site-wide in js/affiliates.js; sections that only held links hide with them.
+  const LINKS_ON = window.partnersOn ? window.partnersOn() : true;
   const MAX_BUDGET = 150; // the daily budget slider's top value, meaning "any"
   const C = window.COUNTRIES;
   const byId = Object.fromEntries(D.map(d => [d.id, d]));
@@ -17,6 +19,8 @@
   const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const TAGS = ["offbeat", "trekking", "mountains", "nature", "beach", "culture", "history", "food", "city"];
   const COST_KEYS = [["bed", "Bed"], ["food", "Food"], ["transport", "Transport"], ["extras", "Extras"]];
+  // Some island stays (Samoan fales, Fijian dorm resorts) include meals in the bed price, so food is 0.
+  const partCost = (d, k) => k === "food" && !d.daily.food ? "with your bed" : money(d.daily[k]);
   const COST_COLORS = { bed: "var(--orange)", food: "var(--sun)", transport: "#e9a23b", extras: "#b9a07a" };
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -33,6 +37,16 @@
     const v = n * curRate();
     return curFmt.format(v >= 1000 ? Math.round(v / 10) * 10 : Math.round(v));
   };
+  // Price text written in dollars ("$1.50 to $3") shown in the picked currency, keeping cents for small amounts.
+  const priceText = s => CUR === "USD" || !curFmt ? s : String(s).replace(/(?<![A-Za-z](?:<strong>)?)(?:US)?\$\s?(\d[\d,]*(?:\.\d+)?)/g, (m, n) => {
+    const v = +n.replace(/,/g, "") * curRate();
+    try { return new Intl.NumberFormat("en-US", { style: "currency", currency: CUR, minimumFractionDigits: 0, maximumFractionDigits: v < 10 ? 2 : 0 }).format(v); } catch (e) { return m; }
+  });
+  // Money typed into a box is in the picked currency; trips store US dollars.
+  const inCur = usd => { if (usd == null || usd === "") return ""; const v = +usd * curRate(); return v >= 100 ? Math.round(v) : Math.round(v * 100) / 100; };
+  const fromCur = v => Math.round((+v || 0) / curRate() * 100) / 100;
+  const curSym = () => (CUR === "USD" ? "$" : money(0).replace(/[\d.,\s]/g, "")) || CUR;
+  const niceCur = usd => { const v = usd * curRate(), step = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.round(v / step) * step; };
   const tagLabel = t => t.charAt(0).toUpperCase() + t.slice(1);
   const perDay = d => d.daily.bed + d.daily.food + d.daily.transport + d.daily.extras;
 
@@ -42,10 +56,16 @@
   };
   setCurrency(store.get("dc.currency", "USD"));
 
-  function toast(msg) {
+  // A toast can carry an Undo button for things removed with one tap.
+  function toast(msg, undo) {
     const t = $("#toast");
     t.textContent = msg; t.hidden = false;
-    clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2200);
+    if (undo) {
+      const u = document.createElement("button"); u.type = "button"; u.className = "toast-undo"; u.textContent = "Undo";
+      u.addEventListener("click", () => { clearTimeout(toast._t); t.hidden = true; undo(); });
+      t.append(" ", u);
+    }
+    clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, undo ? 6000 : 2200);
   }
 
   // Deterministic little landscape for each destination card.
@@ -54,7 +74,7 @@
   Object.keys(PHOTOS).forEach(k => { const ph = PHOTOS[k]; if (ph.place && !PHOTOS[ph.place]) PHOTOS[ph.place] = ph; });
   function photoCredit(id) {
     const ph = PHOTOS[id]; if (!ph) return "";
-    return `<p class="photo-credit">Photo: <a href="${esc(ph.page)}" target="_blank" rel="noopener">${esc(ph.credit)}</a>${ph.license ? `, ${esc(ph.license)}` : ""}, via ${ph.source === "flickr" ? "Flickr" : "Wikimedia Commons"}</p>`;
+    return `<p class="photo-credit">Photo: <a href="${esc(ph.page)}" target="_blank" aria-describedby="newtab" rel="noopener">${esc(ph.credit)}</a>${ph.license ? `, ${esc(ph.license)}` : ""}, via ${ph.source === "flickr" ? "Flickr" : "Wikimedia Commons"}</p>`;
   }
   // Big placements get the 1920px rendition when the photo has one; small cards keep the 960px file.
   const hdSet = (ph, sizes = "(max-width: 700px) 100vw, 50vw") => ph.hd ? ` srcset="${esc(ph.src)} 960w, ${esc(ph.hd)} 1920w" sizes="${sizes}"` : "";
@@ -85,7 +105,7 @@
 
   function costBar(d) {
     const total = perDay(d);
-    return `<div class="costbar" role="img" aria-label="${COST_KEYS.map(([k, l]) => `${l} ${money(d.daily[k])}`).join(", ")}">
+    return `<div class="costbar" role="img" aria-label="${COST_KEYS.map(([k, l]) => `${l} ${partCost(d, k)}`).join(", ")}">
       ${COST_KEYS.map(([k]) => `<i class="c-${k}" style="width:${(d.daily[k] / total * 100).toFixed(1)}%"></i>`).join("")}
     </div>`;
   }
@@ -98,7 +118,7 @@
         <h3>${esc(d.name)}</h3>
         <p class="card-desc">${esc(d.highlight)}</p>
         <div class="tags">${d.tags.map(t => `<span class="tag">${tagLabel(t)}</span>`).join("")}</div>
-        ${countryById[d.countryId].advisory ? "" : `<p class="row-beds">Beds from about <strong class="num">${money(d.daily.bed)}</strong>: ${partnersFor("stays", d).map(k => partnerLink(k, d)).join(" · ")}</p>`}
+        ${countryById[d.countryId].advisory ? "" : `<p class="row-beds">Beds from about <strong class="num">${money(d.daily.bed)}</strong>${LINKS_ON ? `: ${partnersFor("stays", d).map(k => partnerLink(k, d)).join(" · ")}` : " a night"}</p>`}
       </div>
       <div class="place-side">
         <div class="price"><strong>${money(perDay(d))}</strong><span>per day</span>${costBar(d)}</div>
@@ -130,13 +150,21 @@
   }
 
   /* ---------- Routing ---------- */
-  const ROUTES = ["home", "explore", "where", "itineraries", "plan", "profile", "about", "money", "privacy"];
-  const TITLES = { home: "Farther: travel longer for less", explore: "Explore destinations and daily costs · Farther",
-    plan: "Your trips · Farther", itineraries: "Itineraries and trip generator · Farther", profile: "Your profile · Farther", about: "About · Farther",
-    money: "How we make money · Farther", where: "How far can my money take me? · Farther", privacy: "Privacy · Farther", "getting-there": "Buses, trains and flights compared · Farther" };
+  // Smooth scrolling, unless the visitor has asked their device for less motion.
+  function scrollMode() { return matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"; }
+  const ROUTES = ["home", "explore", "where", "itineraries", "plan", "profile", "about", "money", "privacy", "calculator"];
+  const TITLES = { home: "Farther: travel farther, spend less", explore: "Explore destinations and daily costs · Farther",
+    plan: "My Trips · Farther", itineraries: "Itineraries and trip generator · Farther", profile: "Your profile · Farther", about: "About · Farther",
+    money: "How we make money · Farther", where: "How far can my money take me? · Farther", privacy: "Privacy · Farther", calculator: "How long can I travel on my budget? Travel budget calculator · Farther", "getting-there": "Buses, trains and flights compared · Farther" };
+  // The country guides (js/guides.js) are the biggest file, and only country pages use them, so the real site
+  // fetches them a moment after the first page shows, or straight away when a country page opens. The preview has them inline.
+  let guidesLoad = null, guidesFailed = false;
+  const needGuides = () => window.GUIDES ? Promise.resolve() : (guidesLoad = guidesLoad || loadScript("js/guides.js").catch(() => { guidesFailed = true; }));
   function route() {
     const h = location.hash.slice(1);
-    let r = ROUTES.includes(h) ? h : "home";
+    if (h.startsWith("country-") && !window.GUIDES && !guidesFailed) { needGuides().then(() => { if (location.hash.slice(1) === h) route(); }); return; }
+    const newTrip = h === "plan/new";
+    let r = newTrip ? "plan" : ROUTES.includes(h) ? h : "home";
     // How we make money and Privacy are sections of the About page.
     const aboutAnchor = r === "money" || r === "privacy" ? r : "";
     if (aboutAnchor) r = "about";
@@ -145,6 +173,7 @@
     if (h.startsWith("route-")) { const rt = ROUTE_LIST.find(x => x.id === h.slice(6)); if (rt) { useRoute(rt); return; } }
     if (h.startsWith("share-")) { const t = importShared(h.slice(6)); if (t) { location.replace("#trip-" + t.id); return; } }
     if (h === "where" || h.startsWith("where/")) { r = "where"; renderWhere(h.slice(6)); }
+    if (h === "calculator" || h.startsWith("calculator/")) { r = "calculator"; renderCalculator(h.slice(11)); }
     if (h === "getting-there" || h.startsWith("getting-there/")) { r = "getting-there"; const [, ga, gb] = h.split("/"); renderGettingThere(ga, gb); }
     if (h === "track") { r = "track"; if (!trip || !trips.includes(trip)) trip = trips.find(x => x.id === store.get("dc.current", null)) || trips[0] || null; }
     if (h.startsWith("track-")) {
@@ -161,67 +190,159 @@
     document.querySelectorAll(".nav a").forEach(a => {
       if (a.dataset.route === r || (a.dataset.also || "").split(" ").includes(r)) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
-    if (r === "plan") { renderTrips(); openNewTrip(false); }
+    if (r === "plan") { renderTrips(); openNewTrip(newTrip); }
+    if (r === "home") renderHomeBack();
     if (r === "trip") renderPlan();
     if (r === "track") renderTrack();
     if (r === "profile") renderProfile();
     if (r === "itineraries") renderItineraries();
-    document.title = r === "country" ? `${countryById[cid].name} on a budget: daily costs and best time to go · Farther`
+    const TAB_TITLES = { places: "places to go", map: "map of places", money: "what a day costs", food: "food and what to order", culture: "culture and manners",
+      around: "getting around", sleep: "where to sleep", safety: "staying safe and getting online" };
+    const ctabName = r === "country" ? TAB_TITLES[ctab] : "";
+    document.title = r === "country" ? (ctabName ? `${countryById[cid].name}: ${ctabName} · Farther` : `${countryById[cid].name} on a budget: daily costs and best time to go · Farther`)
       : r === "trip" ? `${trip.name || "Your trip"} · Farther` : r === "track" ? (trip ? `${trip.name || "Your trip"} spending · Farther` : "Track your spending · Farther") : TITLES[r];
     document.querySelector("#profile-link").toggleAttribute("aria-current", r === "profile");
     if (aboutAnchor) requestAnimationFrame(() => { const el = document.getElementById("about-" + aboutAnchor); if (el) el.scrollIntoView(); });
     else window.scrollTo(0, 0);
+    // Moving to a different page puts keyboard and screen-reader focus on its main heading, so the new page is announced
+    // instead of focus staying on the link that was clicked. The first load, tab switches within a country and pages that already focus a field (a new trip's budget) are left alone.
+    const pageKey = r + ":" + (cid || "");
+    if (lastPageKey && pageKey !== lastPageKey && !aboutAnchor) {
+      const pg = document.querySelector(`[data-page="${r}"]`);
+      const hd = pg && [...pg.querySelectorAll("h1, h2")].find(x => x.getClientRects().length);
+      if (hd && !pg.contains(document.activeElement)) { if (!hd.hasAttribute("tabindex")) hd.setAttribute("tabindex", "-1"); hd.focus({ preventScroll: true }); }
+    }
+    lastPageKey = pageKey;
   }
+  let lastPageKey = "";
   let tripStep = "plan";
   function go(r) { if (location.hash === "#" + r) route(); else location.hash = r; }
 
   /* ---------- Home ---------- */
   function renderHome() {
-    const bc = document.querySelector("#hero-chips [data-budget]");
-    if (bc) bc.textContent = `Under ${money(+bc.dataset.budget)}/day`;
     const m = new Date().getMonth() + 1;
-    // Countries at their best this month: well-known ones first, cheapest first within each group.
+    // Festivals this month and next, so a trip can be timed around one (shown on Explore, below the countries).
+    // A festival that ends this month drops off once its usual end ("early October", "15 April") has passed.
+    const today = new Date().getDate();
+    const over = f => { const nd = festDates(f); if (f.dates) return !nd || new Date(nd[0]) - Date.now() > 75 * 864e5;
+      if (f.months[f.months.length - 1] !== m) return false;
+      const end = f.when.replace(/, moves$/, "").split(/\bto\b/i).pop().trim(), n = end.match(/^(\d{1,2})\b/);
+      // An end in another month ("30 December to 1 January") is still to come.
+      const endMonth = MONTHS_LONG.findIndex(x => new RegExp(`\\b${x}\\b`, "i").test(end)); if (endMonth >= 0 && endMonth + 1 !== m) return false;
+      return n ? today > +n[1] : /^early/i.test(end) ? today > 10 : /^mid/i.test(end) ? today > 20 : false; };
+    // Anything running today comes first, even when it began last month (Hogmanay on 1 January).
+    const runningNow = f => { const d = festDates(f) || fixedFestDates(f); return !!d && d[0] <= isoToday(); };
+    const nowOn = FESTS.filter(runningNow);
+    const soon = [...new Set(nowOn.concat(FESTS.filter(f => f.months.includes(m) && !over(f)).slice(0, 4), FESTS.filter(f => !f.months.includes(m) && f.months.includes(m % 12 + 1))))].slice(0, 6);
+    const hf = $("#home-fests");
+    if (hf) hf.innerHTML = soon.length ? `<div class="section-head"><div><p class="eyebrow">Festivals coming up</p><h3>Worth timing a trip for in ${MONTHS_LONG[m - 1]} and ${MONTHS_LONG[m % 12]}</h3></div></div>${festCards(soon, { country: true })}` : "";
+
+    // Destinations: six well-known countries at their best this month, cheapest first,
+    // at most two per continent so the row covers the world. Prices come from the same data as Explore.
     const fromCost = c => Math.min(...placesOf(c).map(perDay));
-    const rank = c => (POPULAR.has(c.id) ? 0 : 1);
-    const inSeason = C.filter(c => c.best.includes(m) && !c.advisory)
-      .sort((a, b) => rank(a) - rank(b) || fromCost(a) - fromCost(b));
-    const picks = (inSeason.length >= 3 ? inSeason : C.slice().sort((a, b) => fromCost(a) - fromCost(b))).slice(0, 6);
-    // Rebuilt when the hero's money buttons change, so every card counts days from the same pot.
-    const featured = () => {
-      $("#home-featured").innerHTML = picks.map(c => countryCard(c, placesOf(c), altPhotoId(c.id, [3, 4, 5]))).join("");
-      if (inSeason.length >= 3) document.querySelectorAll("#home-featured .country-card").forEach(a =>
-        a.insertAdjacentHTML("afterbegin", `<span class="season-stamp" aria-hidden="true">Best in ${MONTHS[m - 1]}</span>`));
-    };
-    featured();
-    if (inSeason.length >= 3) $("#season-title").textContent = `Countries in season in ${MONTHS_LONG[m - 1]}`;
-    $("#hero-stretch").addEventListener("click", e => { if (e.target.closest("[data-pot]")) featured(); });
-    // The hero window's plane and clouds are SVG animations; hold them still for reduced motion.
-    const art = $(".hero-art");
-    if (art && art.pauseAnimations && matchMedia("(prefers-reduced-motion: reduce)").matches) { art.setCurrentTime(3); art.pauseAnimations(); }
-
-    // Hero ticket: how far $1,500 goes in a rotating set of countries, each costed at a typical day
-    // (the median of its best-known places): the 12 cheapest popular countries, at most two per region.
-    const typical = c => { const v = popularOf(c).map(perDay).sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; };
-    const pool = C.filter(c => POPULAR.has(c.id) && !c.advisory).map(c => ({ c, day: typical(c) })).sort((a, b) => a.day - b.day);
-    const perRegion = {}, board = [];
-    for (const x of pool) {
-      if (board.length >= 12) break;
-      if ((perRegion[x.c.region] = (perRegion[x.c.region] || 0) + 1) <= 2) board.push(x);
+    const ok = c => POPULAR.has(c.id) && !c.advisory && PHOTOS[c.id] && placesOf(c).length;
+    let pool = C.filter(c => ok(c) && c.best.includes(m));
+    if (pool.length < 6) pool = C.filter(ok);
+    pool.sort((a, b) => fromCost(a) - fromCost(b));
+    const perCont = {}, picks = [];
+    for (const c of pool) { if (picks.length >= 6) break; const k = contOfRegion(c.region); if ((perCont[k] = (perCont[k] || 0) + 1) <= 2) picks.push(c); }
+    for (const c of pool) { if (picks.length >= 6) break; if (!picks.includes(c)) picks.push(c); }
+    homePicks = picks.map(c => c.id);
+    // A short travel-style label from the kinds of places the country has most of.
+    const STYLE_WORDS = { beach: "beaches", trekking: "treks", mountains: "mountains", nature: "nature", culture: "culture", history: "history", food: "food", city: "cities", };
+    const styleOf = c => { const n = {}; placesOf(c).forEach(d => d.tags.forEach(t => { n[t] = (n[t] || 0) + 1; }));
+      const top = Object.keys(n).filter(t => STYLE_WORDS[t]).sort((a, b) => n[b] - n[a]).slice(0, 2).map(t => STYLE_WORDS[t]);
+      const s = top.join(" and "); return s.charAt(0).toUpperCase() + s.slice(1); };
+    const cc = $("#hm-count-c"), rc = $("#hm-count-r");
+    if (cc) cc.textContent = C.length; if (rc && ROUTE_LIST.length) rc.textContent = ROUTE_LIST.length;
+    if ($("#hm-dest")) {
+    $("#hm-dest-eyebrow").textContent = pool.some(c => c.best.includes(m)) ? `Cheap and in season in ${MONTHS_LONG[m - 1]}` : "Cheap and popular";
+    $("#hm-dest").innerHTML = picks.map(c => `<a class="hm-card" href="#country-${c.id}" aria-label="${esc(c.name)}, from ${money(fromCost(c))} a day">
+        <span class="hm-photo">${art({ id: c.id, tags: [] })}</span>
+        <span class="hm-body"><span class="hm-name">${esc(c.name)}</span><span class="hm-price">From <strong class="num">${money(fromCost(c))}</strong>/day</span>
+        <span class="hm-style">${esc(styleOf(c))}</span></span></a>`).join("");
     }
-    renderTicket(board, TICKET_POTS.includes(POT) ? POT : 1500);
-
-    renderRoutes();
-
-    // Planning further ahead: each month opens Explore filtered to the countries at their best then.
-    $("#home-months").innerHTML = `<span>Travelling later?</span>` + MONTHS.map((n, i) =>
-      `<button type="button" class="chip" data-month="${i + 1}"${i + 1 === m ? ' aria-current="true"' : ""}>${n}</button>`).join("");
-    $("#home-months").addEventListener("click", e => {
-      const b = e.target.closest("[data-month]"); if (!b) return;
-      resetFilters(); filters.month = b.dataset.month; filters.sort = "cost";
-      syncFilterInputs(); renderExplore(); go("explore");
-    });
-
+    renderHomeTrips();
+    initHomeSearch();
     initFinder();
+  }
+  let homePicks = [];
+  // Ready-made trips: three routes from different continents, each opening its route and map.
+  function renderHomeTrips() {
+    const box = $("#hm-trips"); if (!box || !ROUTE_LIST.length) return;
+    const contOf = r => contOfRegion(byId[r.stops[0][0]].region);
+    const inPicks = r => r.stops.some(([id]) => homePicks.includes(byId[id].countryId));
+    const list = ROUTE_LIST.filter(r => PHOTOS["route-" + r.id]).sort((a, b) => inPicks(a) - inPicks(b) || routeCost(a) - routeCost(b));
+    const seen = new Set(), out = [];
+    for (const r of list) { if (out.length >= 3) break; if (!seen.has(contOf(r))) { seen.add(contOf(r)); out.push(r); } }
+    box.innerHTML = out.map(r => { const mt = routeMeta(r), countries = [...new Set(r.stops.map(([id]) => byId[id].country))];
+      return `<button type="button" class="hm-trip" data-view-route="${esc(r.id)}" aria-label="${esc(r.name)}: ${mt.nights} days, about ${money(mt.cost)}">
+        <span class="hm-photo">${routeArt(r, byId[r.stops[0][0]].countryId, mt.tags)}<span class="hm-days">${mt.nights} days</span></span>
+        <span class="hm-body"><span class="hm-name">${esc(r.name)}</span><span class="hm-where">${esc(countries.join(", "))}</span>
+        <span class="hm-price">About <strong class="num">${money(mt.cost)}</strong> in total</span></span></button>`; }).join("");
+  }
+  // Returning travellers: their latest trip, one tap away.
+  function renderHomeBack() {
+    const el = $("#hm-back"); if (!el) return;
+    const list = (trips || []).filter(t => t && t.id && !t.example);
+    if (!list.length) { el.hidden = true; return; }
+    const t = list.find(x => x.id === store.get("dc.current", null)) || list[0];
+    const n = (t.stops || []).length;
+    el.hidden = false;
+    el.innerHTML = `<p><span class="muted">Welcome back.</span> Pick up <a href="#trip-${esc(t.id)}"><strong>${esc(t.name || "your trip")}</strong></a>${n ? ` <span class="muted">(${plural(n, "stop")})</span>` : ""}</p>
+      <a class="hm-link" href="#plan">${list.length > 1 ? `All ${list.length} trips` : "My Trips"}</a>`;
+  }
+  // Hero search: countries and places from the same data as Explore, with suggestions as you type.
+  function initHomeSearch() {
+    const f = $("#hm-search"); if (!f || f.dataset.ready) return;
+    f.dataset.ready = "1";
+    const q = $("#hm-q"), ul = $("#hm-sugg");
+    let items = [], active = -1;
+    const find = raw => {
+      const s = sfold(raw.trim()).replace(/\s+/g, " "); if (!s) return [];
+      const w = SEARCH_ALIASES[s] || s;
+      const rank = n => { const x = sfold(n); return x === w ? 0 : x.startsWith(w) ? 1 : x.split(" ").some(p => p.startsWith(w)) ? 2 : x.includes(w) && w.length > 3 ? 3 : 9; };
+      const cs = C.map(c => ({ kind: "country", c, r: rank(c.name) })).filter(x => x.r < 9);
+      const ps = D.map(d => ({ kind: "place", d, r: rank(d.name) })).filter(x => x.r < 9);
+      const cOf = x => x.kind === "country" ? x.c : countryById[x.d.countryId];
+      const pop = x => (cOf(x).advisory ? 2 : POPULAR.has(cOf(x).id) ? 0 : 1);
+      const out = cs.concat(ps).sort((a, b) => a.r - b.r || (a.kind === "country" ? 0 : 1) - (b.kind === "country" ? 0 : 1) || pop(a) - pop(b)).slice(0, 7);
+      if (!out.length) { const g = closestName(w); if (g) return find(g).map(x => Object.assign(x, { guess: true })); }
+      return out;
+    };
+    const hrefOf = x => "#country-" + (x.kind === "country" ? x.c.id : x.d.countryId) + (x.kind === "place" ? "/places" : "");
+    const close = () => { ul.hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); active = -1; };
+    const draw = () => {
+      items = find(q.value); active = -1;
+      if (!q.value.trim()) { close(); return; }
+      ul.innerHTML = items.length ? (items[0].guess ? `<li class="hm-guess" role="presentation">Did you mean…</li>` : "") + items.map((x, i) => {
+        const name = x.kind === "country" ? x.c.name : x.d.name;
+        const sub = x.kind === "country" ? `Country · from ${money(Math.min(...placesOf(x.c).map(perDay)))}/day` : `${x.d.country} · about ${money(perDay(x.d))}/day`;
+        return `<li role="option" id="hm-o${i}" data-i="${i}" aria-selected="false"><a href="${hrefOf(x)}" tabindex="-1"><strong>${esc(name)}</strong><span>${esc(sub)}</span></a></li>`; }).join("")
+        : `<li class="hm-none" role="presentation">No country or city called "${esc(q.value.trim())}". Press Explore to search everything.</li>`;
+      ul.hidden = false; q.setAttribute("aria-expanded", "true");
+    };
+    const mark = () => ul.querySelectorAll("[role=option]").forEach((li, i) => { li.setAttribute("aria-selected", i === active); if (i === active) q.setAttribute("aria-activedescendant", li.id); });
+    q.addEventListener("input", draw);
+    q.addEventListener("focus", () => { if (q.value.trim()) draw(); });
+    q.addEventListener("keydown", e => {
+      if (ul.hidden || !items.length) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length + 1) % (items.length + 1); if (active === items.length) active = -1; mark(); }
+      else if (e.key === "Escape") close();
+    });
+    ul.addEventListener("mousedown", e => e.preventDefault());
+    ul.addEventListener("click", e => { if (e.target.closest("a")) { close(); q.value = ""; } });
+    document.addEventListener("click", e => { if (!e.target.closest("#hm-search")) close(); });
+    f.addEventListener("submit", e => {
+      e.preventDefault();
+      const x = active >= 0 ? items[active] : null;
+      // One clear match (or a picked suggestion) opens its page; anything else opens Explore with the search filled in.
+      const exact = !x && items.length && !items[0].guess && items[0].r === 0 ? items[0] : null;
+      const go2 = x || exact;
+      close();
+      if (go2) { q.value = ""; location.hash = hrefOf(go2); return; }
+      resetFilters(); filters.q = q.value.trim(); syncFilterInputs(); renderExplore(); go("explore");
+    });
   }
   /* ---------- How far can my money take me? ---------- */
   // The traveller's budget (on the ground, in their currency), days and interests in; every country that
@@ -244,14 +365,15 @@
     $(".fd-cur", f).textContent = CUR === "USD" ? "$" : CUR;
     if (finderReady()) { $("#fd-budget").value = Math.round(finder.budget); $("#fd-days").value = finder.days; }
     const tags = new Set(finder.tags);
-    $("#fd-tags").innerHTML = `<span class="finder-into">Into:</span>` + finderTagChips([...tags], "data-fd-tag");
-    $("#fd-tags").addEventListener("click", e => {
+    const tagBox = $("#fd-tags");
+    if (tagBox) tagBox.innerHTML = `<span class="finder-into">Into:</span>` + finderTagChips([...tags], "data-fd-tag");
+    if (tagBox) tagBox.addEventListener("click", e => {
       const b = e.target.closest("[data-fd-tag]"); if (!b) return;
       const t = b.dataset.fdTag; tags.has(t) ? tags.delete(t) : tags.add(t); b.setAttribute("aria-pressed", tags.has(t));
     });
     f.addEventListener("submit", e => {
       e.preventDefault();
-      const budget = +$("#fd-budget").value || 1500, days = Math.max(3, Math.min(180, +$("#fd-days").value || 21));
+      const budget = Math.max(100, +$("#fd-budget").value || 1500), days = Math.max(3, Math.min(180, +$("#fd-days").value || 21));
       setFinder({ budget, days, tags: [...tags] });
       location.hash = finderHash(finder);
     });
@@ -289,8 +411,8 @@
           <h2>${money(budgetUsd)} for ${plural(f.days, "day")}</h2>
           <p class="lede-sm">That's <strong class="num">${money(perDayUsd)}</strong> a day on the ground, before flights. <strong>${fits.length}</strong> ${fits.length === 1 ? "country fits" : "countries fit"}${f.tags.length ? `, best matches for ${f.tags.map(finderLabel).map(x => x.toLowerCase()).join(" and ")} first` : ", most popular first"}.</p></div>
         <form class="where-form" id="where-form" novalidate>
-          <div class="field"><label for="wf-budget">Budget (${CUR})</label><input id="wf-budget" type="number" min="100" step="50" value="${Math.round(f.budget)}"></div>
-          <div class="field"><label for="wf-days">Days</label><input id="wf-days" type="number" min="3" max="180" value="${f.days}"></div>
+          <div class="field"><label for="wf-budget">Budget (${CUR})</label><input id="wf-budget" type="number" inputmode="decimal" min="100" step="50" value="${Math.round(f.budget)}"></div>
+          <div class="field"><label for="wf-days">Days</label><input id="wf-days" type="number" inputmode="numeric" min="3" max="180" value="${f.days}"></div>
           <div class="field"><label for="wf-cont">Region</label><select id="wf-cont"><option value="">Anywhere</option>${CONTINENTS.map(([k]) => `<option${k === f.cont ? " selected" : ""}>${k}</option>`).join("")}</select></div>
           <div class="field"><label for="wf-month">Going in</label><select id="wf-month"><option value="">Any time</option>${MONTHS_LONG.map((m, i) => `<option value="${i + 1}"${String(i + 1) === String(f.month) ? " selected" : ""}>${m}</option>`).join("")}</select></div>
           <div class="where-tags" role="group" aria-label="What you're into">${finderTagChips(f.tags, "data-wf-tag")}</div>
@@ -332,11 +454,126 @@
     if (location.hash === finderHash(finder)) renderWhere(""); else location.hash = finderHash(finder);
   });
 
+  /* ---------- How long can I travel? (budget calculator) ---------- */
+  // Pick a country (and a place, if you like), a total budget and a style; adjust the parts of the day;
+  // get the number of days it lasts. Costs come from the same place data as the rest of the site.
+  const calc = Object.assign({ cid: "", pid: "", budget: 1000, oneoff: 0, style: "typical", adj: {}, buffer: 10 }, store.get("dc.calc", {}));
+  const calcCountries = () => C.filter(c => !c.advisory && placesOf(c).length).sort((a, b) => a.name.localeCompare(b.name));
+  function calcState(arg) {
+    const [cid, b, st] = (arg || "").split("/");
+    if (cid && countryById[cid]) { if (calc.cid !== cid) { calc.pid = ""; calc.adj = {}; } calc.cid = cid; }
+    if (+b > 0) calc.budget = Math.round(+b / curRate());
+    if (STYLE_MULT[st]) calc.style = st;
+    if (!countryById[calc.cid]) calc.cid = finder.cid || "vietnam";
+    if (calc.pid && !(byId[calc.pid] && byId[calc.pid].countryId === calc.cid)) calc.pid = "";
+  }
+  function calcResult() {
+    const c = countryById[calc.cid], d = calc.pid ? byId[calc.pid] : null;
+    const base = dayParts(c, d, calc.style) || { bed: 0, food: 0, transport: 0, extras: 0 };
+    const parts = Object.assign({}, base);
+    ["bed", "food", "extras"].forEach(k => { if (calc.adj[k] != null) parts[k] = calc.adj[k]; });
+    // Moving between places (a bus or train every few days) isn't in a place's daily cost. The same allowance the
+    // budget finder uses, about $15 every four days, is added unless the trip stays in one place.
+    const hops = d ? 0 : 15 / 4;
+    const day = partsTotal(parts), withBuf = day * (1 + calc.buffer / 100) + hops;
+    const pot = Math.max(0, calc.budget - calc.oneoff);
+    return { c, d, base, parts, day, hops, withBuf, pot, days: withBuf > 0 ? Math.floor(pot / withBuf) : 0 };
+  }
+  function renderCalculator(arg) {
+    calcState(arg);
+    const r = calcResult(), c = r.c, places = placesOf(c);
+    const sym = curSym();
+    const slider = (k, label, hint) => { const v = r.parts[k], b = r.base[k], max = Math.max(5, Math.ceil(b * 3)), step = b < 20 ? 0.5 : 1;
+      return `<div class="calc-adj"><div class="calc-adj-top"><label for="ca-${k}">${label}</label><output class="num" id="ca-${k}-out" for="ca-${k}">${money(v)}</output></div>
+        <input type="range" id="ca-${k}" data-calc-adj="${k}" min="0" max="${max}" step="${step}" value="${Math.round(v * 2) / 2}" aria-describedby="ca-${k}-hint">
+        <small class="muted" id="ca-${k}-hint">${hint} Our ${STYLES.find(x => x[0] === calc.style)[1].toLowerCase()} figure: ${money(b)}.${calc.adj[k] != null ? ` <button type="button" class="linkish" data-calc-reset="${k}">Reset</button>` : ""}</small></div>`; };
+    $("#calc-view").innerHTML = `
+      <div class="calc-head"><p class="eyebrow">Budget calculator</p><h2 role="heading" aria-level="1">How long can I travel?</h2>
+        <p class="muted">Pick a destination, enter your budget and see how many days it covers, with the day split into what you'd spend it on.</p></div>
+      <div class="calc-layout">
+        <form class="calc-form" id="calc-form" novalidate autocomplete="off">
+          <div class="field"><label for="calc-country">Destination</label><select id="calc-country">${calcCountries().map(x => `<option value="${x.id}"${x.id === c.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
+          <div class="field"><label for="calc-place">Where in ${esc(c.name)}</label><select id="calc-place"><option value="">Typical across the main places</option>${places.map(x => `<option value="${x.id}"${x.id === calc.pid ? " selected" : ""}>${esc(x.name)} (${money(perDay(x))}/day)</option>`).join("")}</select></div>
+          <div class="calc-money">
+            <div class="field"><label for="calc-budget">Total budget (${esc(CUR)})</label><div class="nt-amount"><span class="nt-cur">${esc(sym)}</span><input id="calc-budget" type="number" inputmode="numeric" min="0" step="50" value="${inCur(calc.budget)}"></div></div>
+            <div class="field"><label for="calc-oneoff">Flights and one-off costs <span class="muted">(optional)</span></label><div class="nt-amount"><span class="nt-cur">${esc(sym)}</span><input id="calc-oneoff" type="number" inputmode="numeric" min="0" step="10" value="${calc.oneoff ? inCur(calc.oneoff) : ""}" placeholder="0"></div></div>
+          </div>
+          <fieldset class="calc-style"><legend>Travel style</legend><div class="seg">${STYLES.map(([k, l, what]) => `<label title="${esc(what)}"><input type="radio" name="calc-style" value="${k}"${k === calc.style ? " checked" : ""}><span>${l}</span></label>`).join("")}</div>
+            <p class="muted small">${esc(STYLES.find(x => x[0] === calc.style)[2])}</p></fieldset>
+          <details class="calc-tune"${Object.keys(calc.adj).length ? " open" : ""}><summary>Adjust your daily spending</summary>
+            ${slider("bed", "Accommodation a night", "Dorm bed or room.")}
+            ${slider("food", "Food and drinks a day", "Meals, snacks and a drink or two.")}
+            ${slider("extras", "Activities a day", "Entry fees, tours and nights out.")}
+            <div class="calc-adj"><div class="calc-adj-top"><label for="ca-buffer">Buffer for extras</label><output class="num" id="ca-buffer-out" for="ca-buffer">${calc.buffer}%</output></div>
+              <input type="range" id="ca-buffer" min="0" max="30" step="5" value="${calc.buffer}"><small class="muted">SIM top-ups, laundry, toiletries and surprises.</small></div>
+          </details>
+        </form>
+        <section class="calc-out" aria-live="polite" aria-atomic="true">${calcOutHtml(r)}</section>
+      </div>
+      <p class="note calc-method">Daily costs are per person, from our researched prices for ${esc(c.name)}, last checked ${DATA_CHECKED}. Typical uses the middle of the costs for its best-known places; Tight and More comfort are worked out from them. Transportation is local buses, taxis and trains; moving between places adds about ${money(15)} every four days. Flights and visas go in one-off costs. These are planning estimates, so check live prices before you book. <a href="#about">How we work out costs</a></p>`;
+  }
+  function calcOutHtml(r) {
+    const c = r.c, where = r.d ? r.d.name : c.name, max = Math.max(...PART_KEYS.map(k => r.parts[k]), 1);
+    const weeks = r.days >= 14 ? ` <span class="calc-weeks">about ${Math.round(r.days / 7)} weeks</span>` : "";
+    return `<div class="calc-big"><span class="calc-k">${money(r.pot)} in ${esc(where)} lasts</span>
+        <strong class="num">${r.days > 365 ? "365+" : r.days}<small> ${r.days === 1 ? "day" : "days"}</small></strong>${weeks}
+        <span class="calc-sub">at about <b class="num">${money(r.withBuf)}</b> a day, all in</span></div>
+      <ul class="calc-parts">${PART_KEYS.map(k => `<li><span class="cp-l"><i class="c-${k}" aria-hidden="true"></i>${PART_LABELS[k]}</span><span class="cp-bar" aria-hidden="true"><i class="c-${k}" style="width:${(r.parts[k] / max * 100).toFixed(1)}%"></i></span><b class="num">${money(r.parts[k])}</b></li>`).join("")}
+        ${calc.buffer ? `<li class="cp-buf"><span class="cp-l">Buffer (${calc.buffer}%)</span><span></span><b class="num">${money(r.day * calc.buffer / 100)}</b></li>` : ""}
+        ${r.hops ? `<li class="cp-buf"><span class="cp-l">Buses between places (about ${money(15)} every 4 days)</span><span></span><b class="num">${money(r.hops)}</b></li>` : ""}
+        <li class="cp-total"><span class="cp-l">A day</span><span></span><b class="num">${money(r.withBuf)}</b></li></ul>
+      <p class="calc-week">A week costs about <b class="num">${money(r.withBuf * 7)}</b>. ${r.days < 3 ? "That's a short trip: try a bigger budget or the Tight style." : ""}</p>
+      <div class="calc-act">
+        <button class="btn" type="button" id="calc-plan"${r.days < 2 ? " disabled" : ""}>Plan ${r.days > 1 ? `${Math.min(r.days, 90)} days in ${esc(c.name)}` : "this trip"}</button>
+        <a class="btn ghost" href="${finderHash({ budget: niceCur(r.pot / 1) || 1000, days: Math.max(3, Math.min(180, r.days || 14)), tags: [] })}">Where else would it work?</a>
+        <a class="linkish" href="#country-${c.id}/money">Money in ${esc(c.name)}</a>
+      </div>`;
+  }
+  function calcRefresh(full) {
+    store.set("dc.calc", calc);
+    if (full) { renderCalculator(""); return; }
+    const r = calcResult();
+    ["bed", "food", "extras"].forEach(k => { const o = $(`#ca-${k}-out`); if (o) o.textContent = money(r.parts[k]); });
+    const b = $("#ca-buffer-out"); if (b) b.textContent = calc.buffer + "%";
+    $(".calc-out").innerHTML = calcOutHtml(r);
+  }
+  let calcTimer = null;
+  document.addEventListener("input", e => {
+    if (!e.target.closest || !e.target.closest("#calc-form")) return;
+    const t = e.target;
+    if (t.id === "calc-budget") calc.budget = Math.max(0, fromCur(t.value));
+    else if (t.id === "calc-oneoff") calc.oneoff = Math.max(0, fromCur(t.value));
+    else if (t.dataset.calcAdj) calc.adj[t.dataset.calcAdj] = +t.value;
+    else if (t.id === "ca-buffer") calc.buffer = +t.value;
+    else return;
+    calcRefresh(false);
+    clearTimeout(calcTimer); calcTimer = setTimeout(() => window.farTrack && window.farTrack("calculator_used", { country: calc.cid, style: calc.style }), 1500);
+  });
+  document.addEventListener("change", e => {
+    if (!e.target.closest || !e.target.closest("#calc-form")) return;
+    const t = e.target;
+    if (t.id === "calc-country") { calc.cid = t.value; calc.pid = ""; calc.adj = {}; history.replaceState(null, "", "#calculator/" + calc.cid); calcRefresh(true); }
+    else if (t.id === "calc-place") { calc.pid = t.value; calc.adj = {}; calcRefresh(true); }
+    else if (t.name === "calc-style") { calc.style = t.value; calc.adj = {}; calcRefresh(true); }
+  });
+  document.addEventListener("click", e => {
+    if (!e.target.closest || !e.target.closest("#calc-view")) return;
+    const rs = e.target.closest("[data-calc-reset]"); if (rs) { delete calc.adj[rs.dataset.calcReset]; calcRefresh(true); return; }
+    if (e.target.closest("#calc-plan")) {
+      const r = calcResult(); if (r.days < 2) return;
+      window.farTrack && window.farTrack("calculator_plan", { country: calc.cid });
+      // The budget becomes the new trip's budget; the generator lays out stops for the days it covers.
+      setFinder({ budget: Math.round(inCur(r.pot)), days: Math.max(3, Math.min(90, r.days)), tags: [] });
+      planFromFinder(calc.cid);
+      if (trip && trip.budget !== undefined) { trip.budget = Math.round(calc.budget); if (calc.oneoff) trip.flights = Math.round(calc.oneoff); saveTrip(); }
+    }
+  });
+
   // Ready-made routes (js/routes.js): each card loads its stops into a new trip in the planner.
   const ROUTE_LIST = (window.ROUTES || []).filter(r => r.stops.every(([id]) => byId[id]));
   const routeCost = r => r.stops.reduce((a, [id, n], i) => a + n * perDay(byId[id]) + (r.travel[i] || 0), 0) + (r.flights || 0);
   function renderRoutes() {
-    if (!ROUTE_LIST.length) return;
+    if (!ROUTE_LIST.length || !$("#home-routes-wrap")) return;
     $("#home-routes-wrap").hidden = false;
     // Round-robin across continents so the first six cover the world.
     const contOf = r => (CONTINENTS.find(([, rs]) => rs.includes(byId[r.stops[0][0]].region)) || ["Other"])[0];
@@ -443,6 +680,7 @@
       trips = trips.filter(x => !x.example);
       trips.unshift(t); trip = t; saveTrip(t);
       toast(`${r.name} added to your trips`);
+      window.farTrack && window.farTrack("trip_created", { from: "route", route: r.id });
       location.replace("#trip-" + t.id);
   }
 
@@ -543,7 +781,10 @@
       `<button type="button" class="chip" data-cont="${v}" aria-pressed="false">${l}</button>`).join("");
     $("#f-cont").addEventListener("click", e => {
       const b = e.target.closest("[data-cont]"); if (!b) return;
-      filters.cont = b.dataset.cont; syncFilterInputs(); renderExplore();
+      filters.cont = b.dataset.cont;
+      // The region list below sits inside the continent chips, so a region from another continent is dropped.
+      if (filters.region && (!filters.cont || !inCont(filters.region, filters.cont))) filters.region = "";
+      syncFilterInputs(); renderExplore();
     });
     $("#f-tags").innerHTML = TAGS.map(t => `<button type="button" class="chip" aria-pressed="false" data-tag="${t}">${tagLabel(t)}</button>`).join("");
 
@@ -559,8 +800,11 @@
     });
 
     $("#f-q").addEventListener("input", e => { filters.q = e.target.value; renderExplore(); });
+    $("#explore-grid").addEventListener("click", e => { const b = e.target.closest("[data-suggest]"); if (!b) return; const q = $("#f-q"); q.value = b.dataset.suggest; filters.q = q.value; renderExplore(); q.focus(); });
     $("#f-budget").addEventListener("input", e => { filters.max = +e.target.value; renderExplore(); });
-    $("#f-region").addEventListener("change", e => { filters.region = e.target.value; renderExplore(); });
+    $("#f-region").addEventListener("change", e => { filters.region = e.target.value;
+      if (filters.region) filters.cont = (CONTINENTS.find(([, rs]) => rs.includes(filters.region)) || [""])[0];
+      syncFilterInputs(); renderExplore(); });
     $("#f-month").addEventListener("change", e => { filters.month = e.target.value; renderExplore(); });
     $("#f-sort").addEventListener("change", e => { filters.sort = e.target.value; renderExplore(); });
     $("#f-tags").addEventListener("click", e => {
@@ -580,10 +824,12 @@
     renderExplore();
   }
 
+  const inCont = (region, cont) => !cont || (CONTINENTS.find(([n]) => n === cont) || [, []])[1].includes(region);
   function syncFilterInputs() {
     $("#f-q").value = filters.q;
     $("#f-budget").value = filters.max;
     $("#f-budget-out").textContent = filters.max >= MAX_BUDGET ? "Any" : money(filters.max);
+    [...$("#f-region").options].forEach(o => { if (o.value) o.hidden = o.disabled = !inCont(o.value, filters.cont); });
     $("#f-region").value = filters.region;
     $("#f-month").value = filters.month;
     $("#f-sort").value = filters.sort;
@@ -597,14 +843,32 @@
     if (filters.cont && !CONTINENTS.find(([n]) => n === filters.cont)[1].includes(d.region)) return false;
     if (filters.month && !d.best.includes(+filters.month)) return false;
     for (const t of filters.tags) if (!d.tags.includes(t)) return false;
-    const q = filters.q.trim().toLowerCase();
+    const q = searchQ();
     if (q) {
       const c = countryById[d.countryId];
-      const hay = [d.name, d.country, d.region, d.highlight, c.blurb, ...d.tags].join(" ").toLowerCase();
-      if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
+      const hay = sfold([d.name, d.id, d.country, d.region, d.highlight, c.blurb, ...d.tags].join(" "));
+      // Short words (uk, bus) must match a whole word, so "uk" doesn't find Phuket.
+      if (!q.split(/\s+/).every(w => w.length <= 3 ? new RegExp(`\\b${w}\\b`).test(hay) : hay.includes(w))) return false;
     }
     return true;
   }
+  // Search ignores accents and punctuation (atitlan finds Atitlán, cote d ivoire finds Côte d'Ivoire) and knows
+  // the other names people type for a few countries and cities.
+  const sfold = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’.]/g, "").replace(/-/g, " ");
+  const SEARCH_ALIASES = { uk: "united kingdom", britain: "united kingdom", "great britain": "united kingdom", england: "united kingdom", scotland: "united kingdom",
+    usa: "united states", us: "united states", america: "united states", "czech republic": "czechia", holland: "netherlands", burma: "myanmar",
+    "ivory coast": "cote divoire", "cote d ivoire": "cote divoire", uae: "united arab emirates", emirates: "united arab emirates", swaziland: "eswatini", turkiye: "turkey",
+    "east timor": "timor leste", macedonia: "north macedonia", korea: "south korea", bombay: "mumbai", peking: "beijing", ceylon: "sri lanka" };
+  // A typo ("thialand", "columbia", "morroco") gets a "Did you mean" from the closest country or place name.
+  // Letters swapped ("madird") count as one slip.
+  const editDist = (a, b) => { if (Math.abs(a.length - b.length) > 3) return 9; let pp = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (pp && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], pp[j - 2] + 1); } pp = prev; prev = cur; }
+    return prev[b.length]; };
+  const closestName = q => { if (q.length < 4) return null; const max = q.length < 7 ? 1 : 2; let best = null, bd = 99;
+    for (const n of [...C.map(c => c.name), ...D.map(d => d.name)]) { const d = editDist(q, sfold(n)); if (d < bd) { bd = d; best = n; } }
+    return bd <= max ? best : null; };
+  const searchQ = () => { const q = sfold(filters.q.trim()).replace(/\s+/g, " "); return SEARCH_ALIASES[q] || q; };
   let showAllCountries = false;
   const filtersActive = () => filters.q.trim() || filters.max < MAX_BUDGET || filters.region || filters.cont || filters.month || filters.tags.size;
 
@@ -648,14 +912,18 @@
       places: (a, b) => b.matching.length - a.matching.length || minOf(a) - minOf(b),
       cost: (a, b) => minOf(a) - minOf(b)
     };
-    rows.sort(SORTS[filters.sort] || SORTS.cost);
+    const qs = searchQ();
+    const nameRank = r => !qs ? 0 : sfold(r.c.name).includes(qs) ? 0 : r.matching.some(p => sfold(p.name).includes(qs)) ? 1 : 2;
+    // Countries with a travel warning go to the end of every list except A to Z, so "Cheapest first" leads with places people can actually go.
+    const warnRank = r => filters.sort === "name" ? 0 : r.c.advisory ? 1 : 0;
+    rows.sort((a, b) => nameRank(a) - nameRank(b) || warnRank(a) - warnRank(b) || (SORTS[filters.sort] || SORTS.cost)(a, b));
     const placeCount = rows.reduce((a, r) => a + r.matching.length, 0);
     $("#result-count").textContent = filtersActive()
       ? `${rows.length} of ${C.length} countries · ${placeCount} matching places`
       : popularOnly ? `Popular countries · ${rows.length} of ${C.length}` : `All ${C.length} countries · ${D.length} places`;
     $("#explore-grid").innerHTML = rows.length
       ? rows.map(r => countryCard(r.c, r.matching)).join("")
-      : `<div class="empty">Nothing matches those filters. Try raising your daily budget or clearing a trip style.</div>`;
+      : `<div class="empty">${qs ? `No country or place matches "${esc(filters.q.trim())}". ${(g => g ? `Did you mean <button type="button" class="linkish" data-suggest="${esc(g)}">${esc(g)}</button>? ` : "Check the spelling, or ")(closestName(qs))}${closestName(qs) ? "Or t" : "t"}ry a region like Asia or a style like beaches.` : "Nothing matches those filters. Try raising your daily budget or clearing a trip style."}</div>`;
     const more = $("#explore-more");
     more.hidden = !!filtersActive() || !POPULAR.size;
     more.textContent = showAllCountries ? "Show popular countries only" : `Show all ${C.length} countries`;
@@ -708,18 +976,20 @@
           <div class="country-intro">
             <p class="eyebrow">${esc(c.region)}</p>
             <h1 class="country-name">${esc(c.name)}</h1>
-            <p class="lede">${esc(c.blurb)}</p>
+            <p class="lede">${esc(priceText(c.blurb))}</p>
             <dl class="hero-stats">
               ${(() => { const td = typicalDay(c), n = lasts(td), peers = C.filter(x => x.region === c.region && x.id !== c.id).map(typicalDay).filter(Boolean).sort((a, b) => a - b);
                 const med = peers[Math.floor(peers.length / 2)], diff = med ? n - lasts(med) : 0;
                 const gap = med ? Math.round(med - td) : 0;
                 return `<div class="hs-days"><dt>Typical day</dt><dd>${money(td)}<small>${Math.abs(gap) >= 3 ? `${money(Math.abs(gap))} ${gap > 0 ? "less" : "more"} than the ${esc(c.region)} average` : `about average for ${esc(c.region)}`}</small></dd></div>`; })()}
               <div><dt>Best time</dt><dd>${esc(monthSpan(c.best))}</dd></div>
+              ${suggestedLength(c) ? `<div><dt>Suggested stay</dt><dd>${esc(suggestedLength(c))}</dd></div>` : ""}
+              ${goodFor(c).length ? `<div><dt>Good for</dt><dd class="hs-text">${esc(goodFor(c).map(t => STYLE_NAMES[t]).join(", ").replace(/^./, x => x.toUpperCase()))}</dd></div>` : ""}
               <div><dt>Currency</dt><dd>${esc(code || c.currency)}${fx ? `<small>${fx}</small>` : ""}</dd></div>
             </dl>
             ${c.advisory ? "" : `<div class="country-cta">
               <button class="btn" type="button" data-plan-country="${c.id}">Plan a trip to ${esc(c.name)}</button>
-              <button class="btn ghost" type="button" data-ctab="places">See all ${places.length} places</button>
+              <a class="btn ghost" href="#calculator/${c.id}">How long can I travel here?</a>
             </div>`}
           </div>
         </div>
@@ -753,7 +1023,10 @@
             ${c.advisory ? "" : `<aside class="ov-side">${countryBooking(c, popular)}</aside>`}
           </div>
           ${c.advisory ? "" : countryExps(c, popular)}
+          ${c.advisory ? "" : savingTips(c, popular)}
+          ${c.advisory ? "" : countryFests(c)}
           ${countryRoutes(c)}
+          <div class="ad-slot" data-ad="country-overview"></div>
           ${nearbyHtml(c)}`)}
 
         ${panel("map", `<section id="c-map"><div class="section-head"><div><h2>Map of ${esc(c.name)}</h2>
@@ -900,11 +1173,11 @@
     return out;
   }
   const MONEY_RX = /((?:US)?\$\s?\d[\d,.]*(?:\s?(?:to|-)\s?\$?\d[\d,.]*)?|\d[\d,.]*(?:\s?(?:to|-)\s?\d[\d,.]*)?\s?(?:USD|EUR|GBP|euros?|dollars?|yen|baht|dong|rupees?|rupiah|pesos?|soles|lari|dirhams?|kip|riel|ringgit|lira|leva|lei|kuna|forints?|z[lł]oty|krona|kronor|krone|francs?|shillings?|rand|cedis?|naira|birr|kwacha|tenge|som|manat|dram|quetzales|colones|reais|bolivianos|[A-Z]{3})\b)/g;
-  const beatText = t => esc(t).replace(MONEY_RX, "<strong>$1</strong>");
+  const beatText = t => priceText(esc(t).replace(MONEY_RX, "<strong>$1</strong>"));
   const sentences = t => String(t || "").split(/(?<=[.!?])\s+(?=[A-Z0-9"])/).map(x => x.trim()).filter(Boolean);
   function storyFig(p, cls = "") {
     return `<figure class="story-fig ${cls}"><img src="${esc(p.ph.src)}"${hdSet(p.ph, "(max-width: 900px) 100vw, 760px")} alt="${esc(p.ph.alt || p.cap)}" loading="lazy"${p.ph.pos ? ` style="object-position:${esc(p.ph.pos)}"` : ""}>
-      <figcaption>${p.cap ? `<strong>${esc(p.cap)}</strong>` : ""}<span>Photo: <a href="${esc(p.ph.page)}" target="_blank" rel="noopener">${esc(p.ph.credit)}</a>${p.ph.license ? `, ${esc(p.ph.license)}` : ""}</span></figcaption></figure>`;
+      <figcaption>${p.cap ? `<strong>${esc(p.cap)}</strong>` : ""}<span>Photo: <a href="${esc(p.ph.page)}" target="_blank" aria-describedby="newtab" rel="noopener">${esc(p.ph.credit)}</a>${p.ph.license ? `, ${esc(p.ph.license)}` : ""}</span></figcaption></figure>`;
   }
   // Beats with a photo after every few, so text never runs long without a picture. photos() hands out the next one.
   function beats(list, photos = () => null, every = 3) {
@@ -915,6 +1188,73 @@
     return html;
   }
 
+  // Three ways to do a country: tight, typical and a bit more comfort. The typical day is the same number
+  // the country page leads with; the other two scale its parts (a private room costs roughly 2.5 dorm beds,
+  // sit-down meals about 1.7 times street food). Labelled as estimates, with a booking link for each bed type.
+  // What one day costs, split into its parts, for a country (its best-known places) or one place, in one
+  // of three travel styles. Tight and More comfort are worked out from the same place costs with fixed
+  // multipliers, so they move with the data instead of being typed in by hand.
+  const DATA_CHECKED = "October 2026";
+  const STYLE_MULT = { tight: [1, 0.75, 0.75, 0.4], typical: [1, 1, 1, 1], comfy: [2.6, 1.7, 1.4, 1.6] };
+  const STYLES = [["tight", "Tight", "Dorm beds, street food and markets, local buses and the free sights."],
+    ["typical", "Typical", "A dorm or simple guesthouse, local food, cheap transport and a paid sight or tour most days."],
+    ["comfy", "More comfort", "A private room, sit-down dinners, the odd taxi and a guided day trip."]];
+  const PART_KEYS = ["bed", "food", "transport", "extras"];
+  const PART_LABELS = { bed: "Accommodation", food: "Food and drinks", transport: "Transportation", extras: "Activities and entry fees" };
+  const MISC_SHARE = 0.1; // the suggested buffer for SIM top-ups, laundry, toiletries and the odd surprise
+  function dayParts(c, d, style = "typical") {
+    let part;
+    if (d && d.daily) part = Object.assign({}, d.daily);
+    else {
+      const ps = popularOf(c).filter(x => x.daily).slice(0, 8); if (!ps.length) return null;
+      const med = k => { const v = ps.map(x => x.daily[k]).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
+      part = { bed: med("bed"), food: med("food"), transport: med("transport"), extras: med("extras") };
+      // Scale the medians so the parts add up to the country's typical day used everywhere else on Farther.
+      const base = PART_KEYS.reduce((a, k) => a + part[k], 0), typical = typicalDay(c), f = base ? typical / base : 1;
+      PART_KEYS.forEach(k => { part[k] = part[k] * f; });
+    }
+    const m = STYLE_MULT[style] || STYLE_MULT.typical;
+    PART_KEYS.forEach((k, i) => { part[k] = part[k] * m[i]; });
+    return part;
+  }
+  const partsTotal = p => PART_KEYS.reduce((a, k) => a + (p[k] || 0), 0);
+  // "3 to 4 weeks", "10 days": the trip length the country's classic route suggests.
+  function suggestedLength(c) {
+    const m = /(\d+)\s*(?:to\s*(\d+)\s*)?(weeks?|days?)\b/i.exec(c.route || ""); if (!m) return "";
+    const unit = /^w/i.test(m[3]) ? "week" : "day";
+    return m[2] ? `${m[1]} to ${m[2]} ${unit}s` : `${m[1]} ${unit}${+m[1] === 1 ? "" : "s"}`;
+  }
+  const STYLE_NAMES = { beach: "beaches", trekking: "treks", mountains: "mountains", nature: "nature", culture: "culture", history: "history", food: "food", city: "cities", offbeat: "off the beaten path" };
+  // The travel styles a country suits best: the tags most of its places share.
+  function goodFor(c, n = 3) {
+    const cnt = {}; placesOf(c).forEach(d => d.tags.forEach(t => { cnt[t] = (cnt[t] || 0) + 1; }));
+    return Object.keys(cnt).filter(t => STYLE_NAMES[t]).sort((a, b) => cnt[b] - cnt[a]).slice(0, n);
+  }
+  function dayTiers(c, popular) {
+    const ps = popular.filter(d => d.daily).slice(0, 8); if (!ps.length || c.advisory) return "";
+    const parts = Object.fromEntries(STYLES.map(([k]) => [k, dayParts(c, null, k)]));
+    const tot = k => Math.max(5, Math.round(partsTotal(parts[k])));
+    const links = { tight: partnerLink("hostelworld", ps[0], null, `Dorm beds in ${esc(ps[0].name)}`, null, "money-tiers"), typical: "", comfy: "" };
+    return `<h3 class="story-kicker">Three ways to do ${esc(c.name)}</h3>
+      <div class="day-tiers">${STYLES.map(([key, name, what]) => `<div class="tier ${key}">
+        <p class="tier-k">${name}</p><p class="tier-v"><b class="num">${money(key === "typical" ? typicalDay(c) : tot(key))}</b><small>a day</small></p><p class="tier-what">${what}</p>${links[key] ? `<div class="tier-act">${asButton(links[key])}</div>` : key === "typical" ? `<p class="tier-note">What we use for ${esc(c.name)} across Farther.</p>` : ""}</div>`).join("")}</div>
+      ${budgetTable(c)}`;
+  }
+  // The day split into categories for each travel style, with what's included and when it was checked.
+  function budgetTable(c) {
+    const parts = Object.fromEntries(STYLES.map(([k]) => [k, dayParts(c, null, k)]));
+    if (!parts.typical) return "";
+    const cell = (k, v) => `<td class="num">${v != null ? money(v) : ""}</td>`;
+    return `<h3 class="story-kicker">Where a day's money goes</h3>
+      <div class="budget-table-wrap"><table class="budget-table">
+        <caption class="sr-only">Daily budget for one person in ${esc(c.name)}, by category and travel style</caption>
+        <thead><tr><th scope="col">Per person, per day</th>${STYLES.map(([, l]) => `<th scope="col">${l}</th>`).join("")}</tr></thead>
+        <tbody>${PART_KEYS.map(k => `<tr><th scope="row"><i class="c-${k}" aria-hidden="true"></i>${PART_LABELS[k]}</th>${STYLES.map(([s]) => cell(s, parts[s][k])).join("")}</tr>`).join("")}
+          <tr class="bt-total"><th scope="row">Total a day</th>${STYLES.map(([s]) => cell(s, s === "typical" ? typicalDay(c) : partsTotal(parts[s]))).join("")}</tr>
+          <tr class="bt-misc"><th scope="row">Plus a buffer for extras <small>SIM top-ups, laundry, toiletries, about ${Math.round(MISC_SHARE * 100)}%</small></th>${STYLES.map(([s]) => cell(s, (s === "typical" ? typicalDay(c) : partsTotal(parts[s])) * MISC_SHARE)).join("")}</tr></tbody>
+      </table></div>
+      <p class="note bt-note"><strong>What's included:</strong> a bed, three local meals and a drink or two, local buses and trains, and the usual entry fees or a tour. Flights, visas and insurance are not. The typical figures are the middle of our costs for ${esc(c.name)}'s best-known places, last checked <strong>${DATA_CHECKED}</strong>. Tight and More comfort are estimates worked out from those same costs, and the buffer is our suggestion, not a measured price. <a href="#about">How we work out costs</a> · <a href="#calculator/${c.id}">How long would my budget last here?</a></p>`;
+  }
   function guidePanels(c, popular, used = new Set()) {
     const g = (window.GUIDES || {})[c.id], top = popular[0], open = top && !c.advisory;
     // The Money tab lists the top five places with their photos, so those stay out of the pool too.
@@ -928,8 +1268,8 @@
     const pic = next;
     const banner = (k, eyebrow, title, dek, own) => { const p = own || next();
       return `<header class="story-head${p ? "" : " no-photo"}">${p ? `<img src="${esc(p.ph.src)}"${hdSet(p.ph, "(max-width: 1200px) 100vw, 1150px")} alt="${esc(p.ph.alt || p.cap)}" loading="lazy"${p.ph.pos ? ` style="object-position:${esc(p.ph.pos)}"` : ""}>` : ""}
-        <div class="story-title"><p class="eyebrow">${eyebrow}</p><h2>${title}</h2>${dek ? `<p class="story-dek">${esc(dek)}</p>` : ""}</div>
-        ${p ? `<p class="story-credit">${p.cap ? `${esc(p.cap)}. ` : ""}Photo: <a href="${esc(p.ph.page)}" target="_blank" rel="noopener">${esc(p.ph.credit)}</a>${p.ph.license ? `, ${esc(p.ph.license)}` : ""}</p>` : ""}</header>`; };
+        <div class="story-title"><p class="eyebrow">${eyebrow}</p><h2>${title}</h2>${dek ? `<p class="story-dek">${esc(priceText(dek))}</p>` : ""}</div>
+        ${p ? `<p class="story-credit">${p.cap ? `${esc(p.cap)}. ` : ""}Photo: <a href="${esc(p.ph.page)}" target="_blank" aria-describedby="newtab" rel="noopener">${esc(p.ph.credit)}</a>${p.ph.license ? `, ${esc(p.ph.license)}` : ""}</p>` : ""}</header>`; };
     const story = (head, body, side) => `<article class="story">${head}<div class="story-body${side ? "" : " solo"}"><div class="story-main">${body}</div>${side ? `<aside class="story-side">${side}</aside>` : ""}</div></article>`;
     const sideBox = (title, body) => `<section class="g-side"><h3>${title}</h3>${body}</section>`;
     const food = (g.food && g.food.length ? g.food : (g.eat || []).map(x => { const [n, ...d] = x.split(":"); return { name: n.trim(), desc: d.join(":").trim() }; }));
@@ -938,18 +1278,20 @@
     const out = {};
     out.money = story(banner("money", "Money", `Money in ${esc(c.name)}`, lead(g.money)),
       `<h3 class="story-kicker">The short version</h3>${beats(rest(g.money), pic)}
+        ${dayTiers(c, popular)}
         <h3 class="story-kicker">What a day costs</h3>
         <ul class="day-costs">${popular.slice(0, 5).map(d => `<li><button type="button" class="dc-photo" data-detail="${d.id}" aria-label="More about ${esc(d.name)}">${placeArt(d)}</button>
-          <div class="dc-main"><strong>${esc(d.name)}</strong>${costBar(d)}<span class="dc-parts">${COST_KEYS.map(([k, l]) => `<span><i class="c-${k}"></i>${l} ${money(d.daily[k])}</span>`).join("")}</span></div>
-          <b class="num">${money(perDay(d))}<small>/day</small></b></li>`).join("")}</ul>`,
+          <div class="dc-main"><strong>${esc(d.name)}</strong>${costBar(d)}<span class="dc-parts">${COST_KEYS.map(([k, l]) => `<span><i class="c-${k}"></i>${l} ${partCost(d, k)}</span>`).join("")}</span></div>
+          <b class="num">${money(perDay(d))}<small>/day</small></b></li>`).join("")}</ul>
+        ${cardTips([].concat(g.money || []).join(" "))}`,
       fxCard(c.id, fxTypical(c, popular)));
     // Food reads like a menu: each dish is a row with its photo (when Commons has one), what it costs,
     // when locals eat it and how to order. Rows without a photo get a big number instead of an empty box.
     const dishPh = i => PHOTOS[`dish-${c.id}-${i}`];
-    const credit = ph => `Photo: <a href="${esc(ph.page)}" target="_blank" rel="noopener">${esc(ph.credit)}</a>${ph.license ? `, ${esc(ph.license)}` : ""}`;
+    const credit = ph => `Photo: <a href="${esc(ph.page)}" target="_blank" aria-describedby="newtab" rel="noopener">${esc(ph.credit)}</a>${ph.license ? `, ${esc(ph.license)}` : ""}`;
     const fi = food.findIndex((f, i) => dishPh(i));
     const dishRow = (f, i) => { const ph = i === fi ? null : dishPh(i);
-      const meta = [f.price && `<span class="dm-price">${esc(f.price)}</span>`, f.when && `<span class="dm-when">${esc(f.when)}</span>`].filter(Boolean).join("");
+      const meta = [f.price && `<span class="dm-price">${esc(priceText(f.price))}</span>`, f.when && `<span class="dm-when">${esc(f.when)}</span>`].filter(Boolean).join("");
       return `<li class="dish-row${ph ? "" : " no-photo"}">
           ${ph ? `<figure class="dish-ph"><img src="${esc(ph.src)}" alt="${esc(ph.alt || f.name)}" loading="lazy"><figcaption>${credit(ph)}</figcaption></figure>` : `<span class="dish-num" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>`}
           <div class="dish-txt"><h3>${esc(f.name)}${i === fi ? ` <span class="dish-above">Pictured above</span>` : ""}</h3>${meta ? `<p class="dish-meta">${meta}</p>` : ""}${f.desc ? `<p>${beatText(f.desc)}</p>` : ""}${f.order ? `<p class="dish-order"><b>How to order:</b> ${esc(f.order)}</p>` : ""}</div></li>`; };
@@ -958,7 +1300,7 @@
       `<h3 class="story-kicker">The dishes to try</h3><ol class="dish-list">${food.map(dishRow).join("")}</ol>
         ${(g.eat_beats || []).length ? `<h3 class="story-kicker">Eat like a local</h3>${beats(g.eat_beats, pic, 3)}` : ""}
         ${(g.drinks || []).length ? `<h3 class="story-kicker">What to drink</h3><div class="drinks">${g.drinks.map(d => `<div class="drink"><h4>${esc(d.name)}</h4><p>${beatText(d.desc)}</p></div>`).join("")}</div>` : ""}
-        ${open ? `<p class="g-cta">Hungry for more? ${partnerLink("getyourguide", top, null, `Find a food tour in ${esc(top.name)}`)}</p>` : ""}`,
+        ${open && LINKS_ON ? `<p class="g-cta">Hungry for more? ${partnerLink("getyourguide", top, null, `Find a food tour in ${esc(top.name)}`)}</p>` : ""}`,
       foodCosts.length ? sideBox("Food money per day", `<ul class="food-costs">${foodCosts.map(d => `<li><span>${esc(d.name)}</span><b class="num">${money(d.daily.food)}</b></li>`).join("")}</ul><p class="muted small">Three cheap local meals and a drink or two, per person.</p>`) : "");
     // Culture: short sections (greetings, dress, the table, faith) with photos of the customs themselves,
     // a pocket phrasebook, then the do's and don'ts.
@@ -966,7 +1308,7 @@
     const cuSec = (title, text) => text ? `<h3 class="story-kicker">${title}</h3><p class="cu-text">${beatText(text)}</p>` : "";
     const cuFig = i => { const p = cPh(i) || pic(); return p ? storyFig(p, "inline") : ""; };
     const norms = (g.culture || []).length ? `<ol class="norms">${g.culture.map(x => `<li><p>${beatText(x)}</p></li>`).join("")}</ol>` : "";
-    const phrases = (g.phrases || []).length ? sideBox("Pocket phrases", `<ul class="phrases">${g.phrases.map(([l, e]) => `<li><b lang="und">${esc(l)}</b><span>${esc(e)}</span></li>`).join("")}</ul><p class="muted small">A few words go a long way, even said badly.</p>`) : "";
+    const phrases = (g.phrases || []).length ? sideBox("Pocket phrases", `<ul class="phrases">${g.phrases.map(([l, e]) => `<li><b lang="${PHRASE_LANG[c.id] || "und"}">${esc(l)}</b><span>${esc(e)}</span></li>`).join("")}</ul><p class="muted small">A few words go a long way, even said badly.</p>`) : "";
     if (g.greet || g.dress || norms) out.culture = story(banner("culture", "Culture", `Local customs in ${esc(c.name)}`, "The little things that make locals warm to you.", cPh(0)),
       g.greet || g.dress || g.table || g.faith
         ? `${cuSec("Saying hello", g.greet)}${cuSec("What to wear", g.dress)}${cuFig(1)}${cuSec("At the table", g.table)}${cuSec("Faith and sacred places", g.faith)}${cuFig(2)}${norms ? `<h3 class="story-kicker">Do and don't</h3>${norms}` : ""}`
@@ -982,12 +1324,12 @@
     out.sleep = story(banner("sleep", "Where to sleep", `Cheap beds in ${esc(c.name)}`, lead(g.sleep)),
       `<h3 class="story-kicker">Good to know</h3>${beats(rest(g.sleep), pic, 4)}
         ${open ? popular.slice(0, 4).filter(d => (picksOf(d).hostels || []).length).map(d => `<div class="g-hostels"><h3>Popular hostels in ${esc(d.name)}</h3>${hostelCards(d)}</div>`).join("") : ""}`,
-      open ? sideBox("Compare beds", popular.slice(0, 4).map(d => `<div class="g-bedrow"><strong>${esc(d.name)}</strong><span class="muted small">from about ${money(d.daily.bed)} a night</span><p class="g-links">${partnersFor("stays", d).map(k => partnerLink(k, d)).join("")}</p></div>`).join("")) : "");
+      open ? sideBox(LINKS_ON ? "Compare beds" : "Bed prices", popular.slice(0, 4).map(d => `<div class="g-bedrow"><strong>${esc(d.name)}</strong><span class="muted small">from about ${money(d.daily.bed)} a night</span>${LINKS_ON ? `<p class="g-links">${partnersFor("stays", d).map(k => partnerLink(k, d)).join("")}</p>` : ""}</div>`).join("")) : "");
     out.safety = story(banner("safety", "Safety and data", `Staying safe and connected in ${esc(c.name)}`, lead(g.safety) || "What to watch for, and how to stay online."),
       `${g.heads_up ? `<div class="g-heads"><strong>Heads up.</strong> ${beatText(g.heads_up)}</div>` : ""}
         ${rest(g.safety).length ? `<h3 class="story-kicker">Staying safe</h3>${beats(rest(g.safety), pic)}` : ""}
         <h3 class="story-kicker">Phone and data</h3>${beats(sentences(g.data))}`,
-      open ? sideBox("Sort it before you go", `<p class="g-links">${partnerLink("airalo", top, null, `eSIM for ${esc(c.name)}`)}${partnerLink("safetywing", top, null, "Travel insurance")}</p>`) : "");
+      (() => { const ls = open ? partnerLink("airalo", top, null, `eSIM for ${esc(c.name)}`) + partnerLink("safetywing", top, null, "Travel insurance") : ""; return ls ? sideBox("Sort it before you go", `<p class="g-links">${ls}</p>`) : ""; })());
     return out;
   }
 
@@ -997,61 +1339,164 @@
     bed: '<svg viewBox="0 0 24 24"><path d="M3 18V7m0 7h18v4M21 14v-2.5A3.5 3.5 0 0 0 17.5 8H11v6"/><circle cx="7" cy="10.5" r="1.8"/></svg>',
     ticket: '<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H3z" transform="translate(0 -1)"/><path d="M14 5v12" stroke-dasharray="2 2"/></svg>',
     sim: '<svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><rect x="9.5" y="11" width="6" height="6" rx="1"/></svg>',
-    shield: '<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>'
+    shield: '<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+    food: '<svg viewBox="0 0 24 24"><path d="M7 3v8m-3-8v5a3 3 0 0 0 6 0V3M7 11v10"/><path d="M17 21V3c-2.5 1.5-3.5 4-3.5 7.5H17"/></svg>',
+    bus: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="15" rx="2.5"/><path d="M5 11h14M8 21v-3m8 3v-3"/><circle cx="8.5" cy="14.5" r="1"/><circle cx="15.5" cy="14.5" r="1"/></svg>'
   };
   window.DOCK_IC = DOCK_IC;
   // Booking shortcuts for a country, as one dock: flights, beds, things to do, then the extras.
   function countryBooking(c, popular) {
     const top = popular.slice(0, 4);
     if (!top.length) return "";
+    if (!LINKS_ON) return countryCosts(c, top);
     const bedKey = d => partnersFor("stays", d)[0];
     const home = homeCity();
-    const row = (ic, title, sub, links, main) => `<div class="bd-row${main ? " bd-main" : ""}"><span class="bd-ic" aria-hidden="true">${DOCK_IC[ic]}</span>
-      <div class="bd-text"><strong>${title}</strong><span class="bd-sub">${sub}</span><span class="bd-links">${links}</span></div></div>`;
+    const row = (ic, title, sub, links, main) => links ? `<div class="bd-row${main ? " bd-main" : ""}"><span class="bd-ic" aria-hidden="true">${DOCK_IC[ic]}</span>
+      <div class="bd-text"><strong>${title}</strong><span class="bd-sub">${sub}</span><span class="bd-links">${links}</span></div></div>` : "";
+    const P = "country-dock";
+    const rows = row("bed", "Hostels and guesthouses", `Dorm beds from about ${money(Math.min(...top.map(d => d.daily.bed)))} a night`, top.map(d => bedKey(d) ? partnerLink(bedKey(d), d, null, esc(d.name), null, P) : "").join(""), true)
+      + row("ticket", "Tours and day trips", "Walking tours, day trips, treks and tickets", top.slice(0, 3).map(d => partnerLink("getyourguide", d, null, esc(d.name), null, P)).join(""), true)
+      + row("plane", `Flights to ${esc(top[0].name)}`, home ? `From ${esc(home)}, cheapest dates first` : "Cheapest dates and routes", partnersFor("flights", top[0]).map(k => partnerLink(k, top[0], null, null, { fromName: home }, P)).join(""), true)
+      + row("sim", "Mobile data", "Land with data already working", partnerLink("airalo", top[0], null, `${esc(c.name)} eSIM`, null, P))
+      + row("shield", "Travel insurance", "Cover that works across borders", partnerLink("safetywing", top[0], null, null, null, P));
+    if (!rows) return countryCosts(c, top);
     return `<div class="book-trip country-book book-dock">
-        <div class="bd-head"><h3>Book ${esc(c.name)} for less</h3><p>Compare prices on the sites budget travellers already use.</p></div>
-        ${row("plane", `Flights to ${esc(top[0].name)}`, home ? `From ${esc(home)}, cheapest dates first` : "Cheapest dates and routes", partnersFor("flights", top[0]).map(k => partnerLink(k, top[0], null, null, { fromName: home })).join(""), true)}
-        ${row("bed", "Hostels and guesthouses", `Beds from about ${money(Math.min(...top.map(d => d.daily.bed)))} a night`, top.map(d => partnerLink(bedKey(d), d, null, esc(d.name))).join(""), true)}
-        ${row("ticket", "Tours and experiences", "Day trips, treks and tickets", top.slice(0, 3).map(d => partnerLink("getyourguide", d, null, esc(d.name))).join(""), true)}
-        ${row("sim", "Mobile data", "Land with data already working", partnerLink("airalo", top[0], null, `${esc(c.name)} eSIM`))}
-        ${row("shield", "Travel insurance", "Cover that works across borders", partnerLink("safetywing", top[0]))}
-        ${anyTracked() ? `<p class="note">Some of these links earn us a small commission at no extra cost to you. <a href="#money">How we make money</a></p>` : ""}
+        <div class="bd-head"><h3>Book ${esc(c.name)} for less</h3><p>Beds and things to do in the places people go most.</p></div>
+        ${rows}
+        ${anyPartnerShown() ? `<p class="note">Some of these are partner links: if you book through one we may earn a small commission, at no extra cost to you. <a href="#money">How we make money</a></p>` : ""}
       </div>`;
   }
 
+  // While partner links are off, the dock becomes a plain card of what a day there costs, per place.
+  function countryCosts(c, top) {
+    const ps = top.filter(d => d.daily); if (!ps.length) return "";
+    const med = k => { const v = ps.map(d => d.daily[k]).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
+    const row = (ic, title, sub, list) => `<div class="bd-row bd-main"><span class="bd-ic" aria-hidden="true">${DOCK_IC[ic]}</span>
+      <div class="bd-text"><strong>${title}</strong><span class="bd-sub">${sub}</span>${list ? `<span class="bd-links bd-plain">${list}</span>` : ""}</div></div>`;
+    return `<div class="book-trip country-book book-dock">
+        <div class="bd-head"><h3>What ${esc(c.name)} costs</h3><p>Typical prices for one person on a budget.</p></div>
+        ${row("bed", "Beds", `Dorms and guesthouses from about ${money(Math.min(...ps.map(d => d.daily.bed)))} a night`, ps.map(d => `<span>${esc(d.name)} <b class="num">${money(d.daily.bed)}</b></span>`).join(""))}
+        ${row("food", "Food", med("food") ? `About ${money(med("food"))} a day eating where locals eat` : "Most stays include meals in the bed price, so you only pay for snacks and drinks")}
+        ${row("bus", "Getting around", `About ${money(med("transport"))} a day on local transport`)}
+        ${row("ticket", "Sights and extras", `About ${money(med("extras"))} a day for entry fees, tours and the odd treat`)}
+      </div>`;
+  }
+
+  // Festivals (js/festivals.js): big recurring events worth timing a trip around, each with a link to beds
+  // in that place and a button to add the place to a trip.
+  // Money-saving advice from the places themselves: each popular place's own tip, written for that place.
+  function savingTips(c, popular) {
+    const ps = popular.filter(d => d.tip).slice(0, 4); if (ps.length < 2) return "";
+    return `<section class="save-tips"><div class="section-head"><div><p class="eyebrow">Spend less</p><h2>Ways to save in ${esc(c.name)}</h2></div>
+        <button type="button" class="linkish" data-ctab="money">Full money guide</button></div>
+      <ul class="save-list">${ps.map(d => `<li><strong>${esc(d.name)}</strong><p>${esc(priceText(d.tip))}</p></li>`).join("")}</ul></section>`;
+  }
+  // The language of each country's pocket phrases, so screen readers say them right and Chinese, Japanese and Korean script draws with the right letter shapes.
+  // Countries whose phrases mix languages or are local slang keep "und".
+  const PHRASE_LANG = { vietnam: "vi", laos: "lo", thailand: "th", cambodia: "km", indonesia: "id", nepal: "ne", india: "hi", "sri-lanka": "si", kyrgyzstan: "ky", georgia: "ka", albania: "sq", poland: "pl", morocco: "ar", peru: "es", bolivia: "es", guatemala: "es", mexico: "es", colombia: "es", argentina: "es", egypt: "ar", jordan: "ar", tunisia: "ar", ethiopia: "am", madagascar: "mg", malawi: "ny", philippines: "fil", malaysia: "ms", taiwan: "zh-Hant", mongolia: "mn", uzbekistan: "uz", tajikistan: "tg", kazakhstan: "kk", pakistan: "ur", armenia: "hy", bosnia: "bs", montenegro: "sr", "north-macedonia": "mk", romania: "ro", bulgaria: "bg", turkey: "tr", ecuador: "es", nicaragua: "es", honduras: "es", myanmar: "my", "timor-leste": "tet", japan: "ja", "south-korea": "ko", china: "zh-Hans", bangladesh: "bn", bhutan: "dz", maldives: "dv", afghanistan: "fa", turkmenistan: "tk", azerbaijan: "az", iran: "fa", iraq: "ar", lebanon: "ar", syria: "ar", israel: "he", palestine: "ar", oman: "ar", uae: "ar", "saudi-arabia": "ar", yemen: "ar", portugal: "pt", spain: "es", france: "fr", italy: "it", greece: "el", germany: "de", netherlands: "nl", switzerland: "gsw", austria: "de", czechia: "cs", slovakia: "sk", hungary: "hu", slovenia: "sl", croatia: "hr", serbia: "sr", kosovo: "sq", moldova: "ro", ukraine: "uk", russia: "ru", belarus: "be", lithuania: "lt", latvia: "lv", estonia: "et", finland: "fi", sweden: "sv", norway: "no", denmark: "da", iceland: "is", malta: "mt", cyprus: "el", algeria: "ar", libya: "ar", sudan: "ar", kenya: "sw", tanzania: "sw", uganda: "lg", rwanda: "rw", namibia: "af", botswana: "tn", zimbabwe: "sn", zambia: "bem", mozambique: "pt", ghana: "tw", senegal: "wo", benin: "fr", "ivory-coast": "fr", gambia: "wo", mali: "bm", gabon: "fr", "dr-congo": "ln", angola: "pt", eswatini: "ss", lesotho: "st", mauritius: "mfe", seychelles: "crs", "cape-verde": "pt", djibouti: "so", eritrea: "ti", somalia: "so", "sao-tome": "pt", "el-salvador": "es", "costa-rica": "es", panama: "es", cuba: "es", "dominican-republic": "es", haiti: "ht", chile: "es", brazil: "pt", uruguay: "es", paraguay: "gn", venezuela: "es", suriname: "srn", fiji: "fj", "papua-new-guinea": "tpi", samoa: "sm", vanuatu: "bi" };
+  const FESTS = (window.FESTIVALS || []).filter(f => byId[f.place]);
+  // The next known dates of a moving festival, if they haven't passed: [start, end] as YYYY-MM-DD.
+  const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const festDates = f => (f.dates || []).find(([, e]) => e >= isoToday()) || null;
+  const dayMonth = iso => `${+iso.slice(8)} ${MONTHS_LONG[+iso.slice(5, 7) - 1]}`;
+  const festRange = ([s, e]) => s === e ? `${dayMonth(s)} ${s.slice(0, 4)}` : s.slice(0, 7) === e.slice(0, 7) ? `${+s.slice(8)} to ${dayMonth(e)} ${e.slice(0, 4)}`
+    : s.slice(0, 4) === e.slice(0, 4) ? `${dayMonth(s)} to ${dayMonth(e)} ${e.slice(0, 4)}` : `${dayMonth(s)} ${s.slice(0, 4)} to ${dayMonth(e)} ${e.slice(0, 4)}`;
+  // Festivals on the same days every year ("13 to 15 April", "30 December to 1 January", "24 June"): their next or current dates, for the countdown badge.
+  const fixedFestDates = f => {
+    if (f.dates || /moves/.test(f.when)) return null;
+    const M = "(" + MONTHS_LONG.join("|") + ")", w = f.when.replace(/\s*\(.*\)/, "");
+    let m, sd, sm, ed, em;
+    if ((m = w.match(new RegExp(`^(\\d{1,2}) ${M} to (\\d{1,2}) ${M}$`)))) [, sd, sm, ed, em] = m;
+    else if ((m = w.match(new RegExp(`^(\\d{1,2}) to (\\d{1,2}) ${M}$`)))) { [, sd, ed, sm] = m; em = sm; }
+    else if ((m = w.match(new RegExp(`^(\\d{1,2}) ${M}$`)))) { [, sd, sm] = m; ed = sd; em = sm; }
+    else return null;
+    const mi = x => MONTHS_LONG.indexOf(x) + 1, p2 = n => String(n).padStart(2, "0"), t = isoToday(), y0 = +t.slice(0, 4);
+    for (const y of [y0 - 1, y0, y0 + 1]) {
+      const leap = /leap/.test(f.when) && y % 4 === 0 ? 1 : 0; // Timkat moves a day in leap years
+      const ey = mi(em) < mi(sm) ? y + 1 : y, s = `${y}-${p2(mi(sm))}-${p2(+sd + leap)}`, e = `${ey}-${p2(mi(em))}-${p2(+ed + leap)}`;
+      if (e >= t) return [s, e];
+    }
+    return null;
+  };
+  function festCards(list, o = {}) {
+    return `<div class="fests snap-row">${list.map(f => { const d = byId[f.place];
+      const nd = festDates(f), t = isoToday(), bd = nd || fixedFestDates(f), until = bd ? Math.round((new Date(bd[0] + "T12:00:00") - new Date(t + "T12:00:00")) / 864e5) : 99;
+      const badge = !bd ? "" : bd[0] <= t ? `<span class="fest-badge on">On now</span>` : until <= 30 ? `<span class="fest-badge">${until === 1 ? "Starts tomorrow" : `Starts in ${until} days`}</span>` : "";
+      return `<article class="fest">${badge}<p class="fest-when">${nd ? esc(festRange(nd)) : esc(f.when.replace(/, moves$/, ""))}${nd || /, moves$/.test(f.when) ? `<span class="fest-moves">Date changes yearly</span>` : ""}</p><h3>${esc(f.name)}</h3>
+        <p class="fest-where">${esc(d.name)}${o.country ? `, ${esc(d.country)}` : ""}</p><p class="fest-why">${esc(f.why)}</p>
+        <div class="fest-act">${asButton(partnerLink("hostelworld", d, null, `Beds in ${esc(d.name)}`))}<button type="button" class="btn small ghost" data-add="${d.id}">Add ${esc(d.name)} to a trip</button></div></article>`; }).join("")}</div>`;
+  }
+  function countryFests(c) {
+    const list = FESTS.filter(f => byId[f.place].countryId === c.id); if (!list.length) return "";
+    return `<section class="country-fests"><div class="section-head"><div><p class="eyebrow">Worth timing a trip for</p><h2>Festivals in ${esc(c.name)}</h2>
+      <p class="muted">Beds sell out and prices jump around these dates, so book early.</p></div></div>${festCards(list)}</section>`;
+  }
   // Curated picks (js/products.js): popular hostels and experiences for a place, as cards that link out
   // to book. Places without picks get a dated search instead, so every place still leads somewhere bookable.
   const PRODUCTS = window.PRODUCTS || { places: {} };
   const picksOf = d => PRODUCTS.places[d.id] || {};
   const STAR = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg>';
+  // One clear "Our pick" per place (best score, cheaper wins a tie), then a label for what each other
+  // hostel is best at, read from its description and price. Labels never invent anything the data lacks.
+  const HOSTEL_LABELS = [["social", "Best for meeting people", /social|party|meet people|crew|\bbar\b|events|pub crawl|nightlife/i],
+    ["quiet", "Quieter stay", /chill|calm|quiet|relax|peaceful|laid.back|garden/i], ["work", "Good for working", /work|cowork|laptop|nomad|wi-?fi|desk/i]];
+  function hostelLabels(hs) {
+    const idx = hs.map((h, i) => i), lab = {};
+    const best = idx.slice().sort((a, b) => (+hs[b].rating || 0) - (+hs[a].rating || 0) || (hs[a].from_usd || 999) - (hs[b].from_usd || 999))[0];
+    lab[best] = ["top", "Our pick"];
+    const cheap = idx.filter(i => hs[i].from_usd).sort((a, b) => hs[a].from_usd - hs[b].from_usd)[0];
+    if (cheap != null && lab[cheap] == null && hs.length > 1) lab[cheap] = ["cheap", "Cheapest bed"];
+    const used = new Set();
+    idx.forEach(i => { if (lab[i]) return; const m = HOSTEL_LABELS.find(([k, , rx]) => !used.has(k) && rx.test(hs[i].vibe || ""));
+      if (m) { used.add(m[0]); lab[i] = [m[0], m[1]]; } });
+    return { lab, order: [best, ...idx.filter(i => i !== best)] };
+  }
   function hostelCards(d, o = {}) {
     const hs = picksOf(d).hostels || [], when = o.when || null;
-    if (!hs.length) return o.fallback === false ? "" : `<p class="pick-fallback">We haven't hand-picked hostels in ${esc(d.name)} yet. ${partnersFor("stays", d).map(k => partnerLink(k, d, null, `Browse beds on ${AFFILIATES[k].name}`, when)).join(" ")}</p>`;
-    return `<div class="picks hostels">${hs.map((h, i) => `<article class="pick">
+    if (!hs.length) return o.fallback === false ? "" : `<p class="pick-fallback">We haven't hand-picked hostels in ${esc(d.name)} yet.${LINKS_ON ? "" : ` Beds there start at about ${money(d.daily.bed)} a night.`} ${partnersFor("stays", d).map(k => partnerLink(k, d, null, `Browse beds on ${AFFILIATES[k].name}`, when)).join(" ")}</p>`;
+    const { lab, order } = hostelLabels(hs);
+    return `<div class="picks hostels">${order.map(i => [hs[i], i]).map(([h, i]) => `<article class="pick${lab[i] && lab[i][0] === "top" ? " top-pick" : ""}">
+        ${lab[i] ? `<span class="pick-label ${lab[i][0]}">${lab[i][1]}</span>` : ""}
         <div class="pick-top"><h4>${esc(h.name)}</h4>${h.rating ? `<span class="score" title="${esc(h.rating_source || "")} rating"><b class="num">${(+h.rating).toFixed(1)}</b><small>/10</small></span>` : ""}</div>
-        <p class="pick-meta">${h.area ? esc(h.area) : ""}${h.from_usd ? `${h.area ? " · " : ""}dorms from <strong class="num">${money(h.from_usd)}</strong>` : ""}</p>
+        <p class="pick-meta">${CENTRAL(h) ? `<span class="pick-central" title="Close enough to walk to most sights, which saves on taxis">Central</span>` : ""}${h.area ? esc(h.area) : ""}${h.from_usd ? `${h.area ? " · " : ""}dorms from <strong class="num">${money(h.from_usd)}</strong>` : ""}</p>
         ${h.vibe ? `<p class="pick-note">${esc(h.vibe)}</p>` : ""}
-        <div class="pick-actions"><a class="btn small" href="${esc(productUrl("booking", h.name, d, when))}" target="_blank" rel="${productRel("booking")}" data-partner="booking">Check prices</a>
+        <div class="pick-actions">${(() => { const ks = partnersFor("stays", d); return ks.map((k, j) => `<a class="${j ? "pick-compare" : "btn small"}" href="${esc(productUrl(k, h.name, d, when))}" aria-describedby="newtab" ${affiliateAttrs(k, o.plan ? "plan-stop" : "hostel-card", d)}>${j ? PARTNER_NAMES[k] : `Check beds on ${PARTNER_NAMES[k]}`}</a>`).join(ks.length > 1 ? "" : ""); })()}
           ${o.plan ? `<button class="btn ghost small" type="button" data-pick-hostel="${i}" aria-pressed="${!!(o.stay && o.stay.name === h.name)}">${o.stay && o.stay.name === h.name ? "In your budget" : "Use in my budget"}</button>` : ""}</div>
       </article>`).join("")}</div>
-      <p class="pick-foot">Prices and scores are indicative, checked ${esc(PRODUCTS.checked)}. ${partnerLink("hostelworld", d, null, `More hostels in ${esc(d.name)}`)}</p>`;
+      <p class="pick-foot">${LINKS_ON ? `All full on your dates? ${partnerLink("hostelworld", d, null, `See every hostel in ${esc(d.name)}`, when)} ` : ""}Prices and scores are indicative, checked ${esc(PRODUCTS.checked)}.</p>`;
   }
+  // GetYourGuide's own terms: most bookings cancel free up to 24 hours before. Said plainly because it is
+  // the main worry people have before booking a tour weeks ahead.
+  // Hostels whose area is the middle of town: walking saves the taxi money a cheap bed far out can cost.
+  const CENTRAL = h => /centre|center|old town|old city|\bheart\b|downtown|main square|central/i.test(h.area || "") && !/(north|south|east|west|outside|edge) of/i.test(h.area || "");
+  // Three card habits that save more than haggling ever will. Same for every country, so written once.
+  // The ATM line is left out where the country's own money notes already cover withdrawals.
+  const cardTips = text => `<h3 class="story-kicker">Paying without losing money</h3><ul class="card-tips">
+      <li><strong>Pay in the local currency.</strong> When a card machine or ATM offers to charge you in your home currency, say no. Its rate is usually a few percent worse than your bank's.</li>
+      ${/withdraw|ATM fee|fee per/i.test(text || "") ? "" : `<li><strong>Take out cash less often.</strong> Most foreign ATMs charge a flat fee each time, so one bigger withdrawal beats three small ones.</li>`}
+      <li><strong>Land with a little cash.</strong> Airport buses, taxis and some departure fees still want notes, so keep enough for the first ride.</li></ul>`;
+  const FREE_CANCEL = `<span class="free-cancel">Most tours on GetYourGuide cancel for free up to 24 hours before.</span>`;
+  // Tip-based walking tours run in most cities and are the cheapest way to get your bearings on day one.
+  const walkTour = d => (d.tags || []).includes("city") ? `<p class="walk-tour"><strong>Day one idea: a free walking tour.</strong> You pay what you think it was worth at the end, usually $5 to $15.
+      ${partnerEnabled("getyourguide") ? `<a href="${esc(productUrl("getyourguide", "free walking tour", d))}" aria-describedby="newtab" ${affiliateAttrs("getyourguide", "walking-tour", d)}>Find one in ${esc(d.name)}</a>` : ""}</p>` : "";
   function expCards(d, o = {}) {
     const xs = picksOf(d).experiences || [];
-    if (!xs.length) return o.fallback === false ? "" : `<p class="pick-fallback">Tours and day trips around ${esc(d.name)}: ${partnersFor("experiences", d).map(k => partnerLink(k, d, null, `Browse on ${AFFILIATES[k].name}`)).join(" ")}</p>`;
-    return `<div class="picks exps">${xs.map((x, i) => expCard(d, x, i, o)).join("")}</div>
-      <p class="pick-foot">Prices and ratings are indicative, checked ${esc(PRODUCTS.checked)}.</p>`;
+    if (!xs.length) return o.fallback === false ? "" : `${walkTour(d)}${LINKS_ON ? "" : `<p class="pick-fallback">We haven't hand-picked tours around ${esc(d.name)} yet.</p>`}<p class="pick-fallback"${LINKS_ON ? "" : " hidden"}>Tours and day trips around ${esc(d.name)}: ${partnersFor("experiences", d).map(k => partnerLink(k, d, null, `Browse on ${AFFILIATES[k].name}`)).join(" ")}</p>`;
+    return `${o.walk === false ? "" : walkTour(d)}<div class="picks exps">${xs.map((x, i) => expCard(d, x, i, o)).join("")}</div>
+      <p class="pick-foot">${LINKS_ON && xs.some(x => x.provider !== "viator") ? `${FREE_CANCEL} ` : ""}Prices and ratings are indicative, checked ${esc(PRODUCTS.checked)}.</p>`;
   }
   function expCard(d, x, i, o = {}) {
-    const ph = PHOTOS[`exp-${d.id}-${i}`], key = x.provider === "viator" ? "viator" : "getyourguide";
+    const ph = PHOTOS[`exp-${d.id}-${i}`], own = x.provider === "viator" ? "viator" : "getyourguide";
+    // A pick first found on a partner that's switched off is searched on GetYourGuide instead, and says so.
+    const key = partnerEnabled(own) ? own : "getyourguide", url = productUrl(key, x.title, d), LINK = !!url;
         return `<article class="pick exp">
-        <a class="exp-photo" href="${esc(productUrl(key, x.title, d))}" target="_blank" rel="${productRel(key)}" data-partner="${key}" tabindex="-1" aria-hidden="true">${ph ? `<img class="card-art" src="${esc(ph.src)}" alt="" title="Photo: ${esc(ph.credit)}" loading="lazy">` : illustration({ id: `${d.id}-${i}`, tags: d.tags })}
-          ${x.from_usd ? `<span class="exp-price">from <b class="num">${money(x.from_usd)}</b></span>` : ""}</a>
+        <${LINK ? `a class="exp-photo" href="${esc(url)}" ${affiliateAttrs(key, o.plan ? "plan-stop" : "experience-card", d)} tabindex="-1"` : `div class="exp-photo"`} aria-hidden="true">${ph ? `<img class="card-art" src="${esc(ph.src)}" alt="" title="Photo: ${esc(ph.credit)}" loading="lazy">` : illustration({ id: `${d.id}-${i}`, tags: d.tags })}
+          ${x.from_usd ? `<span class="exp-price">from <b class="num">${money(x.from_usd)}</b></span>` : ""}</${LINK ? "a" : "div"}>
         <div class="exp-body">
           <h4>${esc(x.title)}</h4>
           <p class="pick-meta">${[x.duration && esc(x.duration), x.rating && `<span class="stars">${STAR}<b class="num">${(+x.rating).toFixed(1)}</b></span>`].filter(Boolean).join(" · ")}</p>
           ${x.note ? `<p class="pick-note">${esc(x.note)}</p>` : ""}
-          <div class="pick-actions"><a class="btn small" href="${esc(productUrl(key, x.title, d))}" target="_blank" rel="${productRel(key)}" data-partner="${key}">Book on ${AFFILIATES[key].name}</a>
+          <div class="pick-actions">${LINK ? `<a class="btn small" href="${esc(url)}" aria-describedby="newtab" ${affiliateAttrs(key, o.plan ? "plan-stop" : "experience-card", d)}>${key === own ? `See it on ${AFFILIATES[key].name}` : `Find similar on ${AFFILIATES[key].name}`}</a>` : ""}
             ${o.plan ? `<button class="btn ghost small" type="button" data-pick-exp="${i}"${o.has && o.has(x.title) ? " disabled" : ""}>${o.has && o.has(x.title) ? "Added" : "Add to plan"}</button>` : ""}</div>
           ${o.where ? `<p class="exp-where">${esc(d.name)}</p>` : ""}
         </div></article>`;
@@ -1062,7 +1507,7 @@
     if (!items.length) return "";
     return `<section class="country-exps"><div class="section-head"><div><p class="eyebrow">Things to do</p><h2>Popular experiences in ${esc(c.name)}</h2></div></div>
       <div class="picks exps snap">${items.map(([d, x, i]) => expCard(d, x, i, { where: true })).join("")}</div>
-      <p class="pick-foot">Prices and ratings are indicative, checked ${esc(PRODUCTS.checked)}. Booking through these links supports Farther at no extra cost to you.</p></section>`;
+      <p class="pick-foot">${LINKS_ON ? `${FREE_CANCEL} ` : ""}Prices and ratings are indicative, checked ${esc(PRODUCTS.checked)}.${LINKS_ON ? " Booking through these links supports Farther at no extra cost to you." : ""}</p></section>`;
   }
 
   function showDetail(id) {
@@ -1076,7 +1521,7 @@
         </div>
         <p>${esc(d.highlight)}</p>
         <div class="detail-grid">
-          ${COST_KEYS.map(([k, l]) => `<div class="kv"><span>${l}</span><strong>${money(d.daily[k])}</strong></div>`).join("")}
+          ${COST_KEYS.map(([k, l]) => `<div class="kv"><span>${l}</span><strong>${partCost(d, k)}</strong></div>`).join("")}
           <div class="kv" style="background:var(--sun);color:var(--on-accent)"><span style="color:inherit">Per day</span><strong>${money(perDay(d))}</strong></div>
         </div>
         <div>
@@ -1088,9 +1533,9 @@
         ${countryById[d.countryId].advisory ? "" : `<section class="detail-picks"><h3>Popular hostels in ${esc(d.name)}</h3>${hostelCards(d)}</section>
         <section class="detail-picks"><h3>Popular experiences in the area</h3>${expCards(d)}</section>`}
         ${(() => { const js = journeysFrom(d.id).slice(0, 4); return js.length ? `<section class="detail-picks"><h3>Getting here</h3><ul class="tx-mini">${js.map(o => `<li><a href="${goHref(o, d.id)}"><strong>From ${esc(byId[o].name)}</strong><span class="muted small">${journeyLine(o, d.id)}</span></a></li>`).join("")}</ul></section>` : ""; })()}
-        <div class="book-trip">
+        ${LINKS_ON ? `<div class="book-trip">
           <p class="search-links">Flights: ${partnersFor("flights", d).map(k => partnerLink(k, d, null, null, { fromName: homeCity() })).join(" · ")}</p>
-        </div>
+        </div>` : ""}
         ${(() => { const tw = cheaperTwin(d), n = lasts(perDay(d));
           return tw ? `<p class="dc-swap">Similar but cheaper: <button type="button" class="linkish" data-detail="${tw.id}">${esc(tw.name)}</button> at ${money(perDay(tw))} a day, ${money(perDay(d) - perDay(tw))} less than here.</p>` : ""; })()}
         <p class="note">A week here runs about <strong class="num">${money(perDay(d) * 7)}</strong> before getting in and out.${(() => { const c = countryById[d.countryId], code = c && fxCode(c), r = code && RATES[code];
@@ -1176,7 +1621,7 @@
       </li>`).join("")}</ul>
       ${(() => { const save = fareMid(fastest) - fareMid(cheapest), g = lasts(perDay(to), save);
         return fastest !== cheapest && save >= 10 ? `<p class="tx-save"><b>Save ${money(save)}</b> Going by ${modeName(cheapest.mode).toLowerCase()} instead of ${modeName(fastest.mode).toLowerCase()} costs about ${money(save)} less${g >= 1 ? `, that's ${plural(g, "day")} in ${esc(to.name)} at ${money(perDay(to))} a day` : ""}.</p>` : ""; })()}
-      <p class="tx-foot muted small">${j.curated ? `One-way prices per person, indicative as of ${esc(TR.checked)}.` : `Rough estimate from the ${j.km.toLocaleString("en-US")} km distance. Check times for real prices.`} Booking through these links supports Farther at no extra cost to you.</p>
+      <p class="tx-foot muted small">${j.curated ? `One-way prices per person, indicative as of ${esc(TR.checked)}.` : `Rough estimate from the ${j.km.toLocaleString("en-US")} km distance. Check times for real prices.`}${LINKS_ON ? " Booking through these links supports Farther at no extra cost to you." : ""}</p>
     </div>`;
   }
   // A one-line summary of a journey: the cheapest fare and the quickest time.
@@ -1198,9 +1643,34 @@
   const goHref = (a, b) => `#getting-there/${a}/${b}`;
   const placeLabel = d => `${d.name}, ${d.country}`;
   // Typed place names match without accents, so "ninh binh" finds Ninh Bình.
-  const fold = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  // Also forgives commas, "Saint" for "St", "Ko" for "Koh", old names, and a country typed after the place.
+  const fold = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’.]/g, "").replace(/[-,()]/g, " ").replace(/\bsaint\b/g, "st").replace(/\bko\b/g, "koh").replace(/\s+/g, " ").trim();
+  const PLACE_ALIASES = { hcmc: "saigon", "ho chi minh": "saigon", nyc: "new york", "new york city": "new york", cuzco: "cusco", marrakesh: "marrakech", "mexico city": "cdmx", rio: "rio de janeiro", bali: "ubud", "cape town city": "cape town", "kl": "kuala lumpur" };
   const LABEL_TO_ID = Object.fromEntries(D.map(d => [fold(placeLabel(d)), d.id]));
-  const findPlace = q => { q = fold(q); if (!q) return undefined; return LABEL_TO_ID[q] || (D.find(d => fold(d.name) === q) || D.find(d => fold(d.name).startsWith(q)) || {}).id; };
+  const POP_PLACE = new Set(Object.values(window.POPULAR_PLACES || {}).flat());
+  const placeKeys = D.map(d => [d, fold(d.name), fold(d.id), fold(d.name.replace(/,.*$/, ""))]);
+  const findPlace = raw => {
+    let q = fold(raw); if (!q) return undefined;
+    q = fold(PLACE_ALIASES[q] || q);
+    if (LABEL_TO_ID[q]) return LABEL_TO_ID[q];
+    const exactIn = (pool, q) => (pool.find(([, n]) => n === q) || pool.find(([, , , s]) => s === q) || pool.find(([, , i]) => i === q) || [])[0];
+    let pool = placeKeys, hit = exactIn(pool, q);
+    if (hit) return hit.id;
+    // "Krakow Poland": drop the country at the end and look only in that country.
+    const inCountry = placeKeys.filter(([d]) => { const c = fold(d.country); return q.length > c.length + 1 && q.endsWith(" " + c); });
+    if (inCountry.length) { const c = fold(inCountry[0][0].country); q = q.slice(0, -c.length - 1).trim(); pool = inCountry; }
+    if ((hit = exactIn(pool, q))) return hit.id;
+    const best = hits => hits.sort((x, y) => POP_PLACE.has(y[0].id) - POP_PLACE.has(x[0].id) || x[1].length - y[1].length)[0];
+    const pre = best(pool.filter(([, n, i]) => n.startsWith(q) || i.startsWith(q)));
+    if (pre) return pre[0].id;
+    const word = best(pool.filter(([, n]) => (" " + n).includes(" " + q)));
+    if (word) return word[0].id;
+    // Last try: a small typo ("barcelna", "chiang mia"), one letter off for short names, two for longer ones.
+    if (q.length < 4) return undefined;
+    const max = q.length < 7 ? 1 : 2; let fz = null, fd = 99;
+    for (const k of pool) { const d = Math.min(editDist(q, k[1]), editDist(q, k[3])); if (d < fd || (d === fd && fz && POP_PLACE.has(k[0].id) && !POP_PLACE.has(fz[0].id))) { fd = d; fz = k; } }
+    return fd <= max ? fz[0].id : undefined;
+  };
 
   // The Getting there page: pick two places, see every way between them.
   function renderGettingThere(a, b) {
@@ -1211,16 +1681,16 @@
         const x = r.stops[i - 1][0], y = r.stops[i][0], k = [x, y].sort().join("|");
         if (!seen.has(k) && TR.routes[k] && byId[x] && byId[y]) { seen.add(k); out.push([x, y]); } }
       return out; })();
-    box.innerHTML = `<div class="section-head"><div><p class="eyebrow">Getting there</p><h2>Buses, trains, ferries and flights</h2>
+    box.innerHTML = `<div class="section-head"><div><p class="eyebrow">Getting there</p><h2 role="heading" aria-level="1">Buses, trains, ferries and flights</h2>
         <p class="muted">Pick where you are and where you're heading. We'll line up every way to get there, with time and cost side by side.</p></div></div>
       <form class="tx-form" id="tx-form" autocomplete="off">
         <datalist id="tx-places">${D.map(d => `<option value="${esc(placeLabel(d))}"></option>`).join("")}</datalist>
-        <div class="field"><label for="tx-from">From</label><input id="tx-from" list="tx-places" placeholder="e.g. Hanoi" value="${A ? esc(placeLabel(A)) : ""}"></div>
+        <div class="field"><label for="tx-from">From</label><input id="tx-from" type="text" enterkeyhint="next" autocomplete="off" list="tx-places" placeholder="e.g. Hanoi" value="${A ? esc(placeLabel(A)) : ""}"></div>
         <button type="button" class="icon-btn tx-swap" id="tx-swap" aria-label="Swap from and to">⇄</button>
-        <div class="field"><label for="tx-to">To</label><input id="tx-to" list="tx-places" placeholder="e.g. Luang Prabang" value="${B ? esc(placeLabel(B)) : ""}"></div>
+        <div class="field"><label for="tx-to">To</label><input id="tx-to" type="text" enterkeyhint="go" autocomplete="off" list="tx-places" placeholder="e.g. Luang Prabang" value="${B ? esc(placeLabel(B)) : ""}"></div>
         <button class="btn" type="submit">Compare</button>
       </form>
-      <p class="form-error" id="tx-error" hidden></p>
+      <p class="form-error" id="tx-error" role="alert" hidden></p>
       ${A && B ? `<section class="tx-result"><div class="tx-head">${placeArt(B)}<div><p class="eyebrow">${esc(A.country === B.country ? A.country : `${A.country} to ${B.country}`)}</p>
           <h3>${esc(A.name)} to ${esc(B.name)}</h3><p class="muted">${journeyLine(a, b)}</p></div></div>${compareHtml(a, b)}</section>` : ""}
       <section class="tx-popular"><h3>Popular journeys</h3><ul class="tx-pairs">${popularPairs.map(([x, y]) => `<li><a href="${goHref(x, y)}"><strong>${esc(byId[x].name)} to ${esc(byId[y].name)}</strong><span class="muted small">${journeyLine(x, y)}</span></a></li>`).join("")}</ul></section>`;
@@ -1277,9 +1747,11 @@
   }
   function nextMonthStart() {
     const d = new Date(); d.setMonth(d.getMonth() + 1, 1);
-    return d.toISOString().slice(0, 10);
+    return localIso(d);
   }
-  function isoAdd(iso, n) { const d = addDays(iso, n); return d ? d.toISOString().slice(0, 10) : ""; }
+  // Dates stay in the traveller's own time zone (toISOString moved them a day in New Zealand or late evenings in the Americas).
+  function localIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+  function isoAdd(iso, n) { const d = addDays(iso, n); return d ? localIso(d) : ""; }
 
   let trips = store.get("dc.trips", null);
   if (!Array.isArray(trips)) {
@@ -1305,8 +1777,12 @@
     const countries = C.slice().sort((a, b) => a.name.localeCompare(b.name));
     const countryOptions = countries.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
     $("#add-country").innerHTML = countryOptions;
-    $("#trip-bar").addEventListener("click", () => $("#summary").scrollIntoView({ behavior: "smooth", block: "start" }));
+    $("#trip-bar").addEventListener("click", () => $("#summary").scrollIntoView({ behavior: scrollMode(), block: "start" }));
     $("#share-trip").addEventListener("click", shareTrip);
+    $("#pdf-trip").addEventListener("click", printTrip);
+    $("#export-trip").addEventListener("click", exportTrip);
+    $("#import-trip").addEventListener("change", e => { const f = e.target.files && e.target.files[0]; if (f) importTripFile(f); e.target.value = ""; });
+    document.addEventListener("click", e => { if (e.target.closest("[data-recap-share]")) shareTrip(); if (e.target.closest("[data-trip-card]")) tripCard(); });
     $("#tc-add").innerHTML = `<option value="">Add a country…</option>` + countryOptions;
     $("#tc-add").addEventListener("change", e => {
       const id = e.target.value; e.target.value = "";
@@ -1339,26 +1815,26 @@
     });
 
     $("#new-trip-btn").addEventListener("click", () => openNewTrip(true));
-    $("#start-blank").addEventListener("click", () => { openNewTrip(true); $("#new-trip-form").scrollIntoView({ behavior: "smooth", block: "start" }); });
+    $("#start-blank").addEventListener("click", () => { openNewTrip(true); $("#new-trip-form").scrollIntoView({ behavior: scrollMode(), block: "start" }); });
     $("#nt-cancel").addEventListener("click", () => openNewTrip(false));
     $("#new-trip-form").addEventListener("submit", e => {
       e.preventDefault();
-      const budget = Math.max(0, +$("#nt-budget").value || 0);
+      const budget = Math.max(0, fromCur($("#nt-budget").value));
       const start = $("#nt-start").value, end = $("#nt-end").value;
       const name = $("#nt-name").value.trim() || `My ${money(budget)} trip`;
       const err = !budget ? "Start with a budget, even a rough one. You can change it any time." : start && end && end < start ? "The end date needs to be after the start date." : "";
       if (err) { $("#nt-error").textContent = err; $("#nt-error").hidden = false; $("#nt-budget").focus(); return; }
       const t = { id: newId(), created: Date.now(), name, start, end, budget, flights: 0, stops: [], countries: [] };
-      trips.unshift(t); trip = t; saveTrip();
+      trips.unshift(t); trip = t; saveTrip(); window.farTrack && window.farTrack("trip_created", { from: "blank" });
       openNewTrip(false);
       go("trip-" + t.id);
     });
 
     // Budget-first: as the budget and dates change, show what that means per day and where it goes far.
     const ntHint = () => {
-      const budget = +$("#nt-budget").value || 0, start = $("#nt-start").value, end = $("#nt-end").value;
-      $("#nt-cur").textContent = money(0).replace(/[\d.,\s]/g, "") || "$";
-      document.querySelectorAll("[data-nt-budget]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.ntBudget === budget));
+      const typed = +$("#nt-budget").value || 0, budget = fromCur(typed), start = $("#nt-start").value, end = $("#nt-end").value;
+      $("#nt-cur").textContent = curSym();
+      document.querySelectorAll("[data-nt-budget]").forEach(b => { const v = niceCur(+b.dataset.ntBudget); b.dataset.val = v; b.textContent = curSym() + v.toLocaleString("en-US"); b.setAttribute("aria-pressed", v === typed); });
       if (!budget) { $("#nt-hint").innerHTML = ""; return; }
       const days = start && end && end > start ? Math.round((new Date(end) - new Date(start)) / 864e5) : 0;
       const ground = budget * 0.65, pool = C.filter(c => POPULAR.has(c.id) && !c.advisory).map(c => ({ c, day: typicalDay(c) })).sort((a, b) => a.day - b.day);
@@ -1372,7 +1848,7 @@
       }
     };
     ["nt-budget", "nt-start", "nt-end"].forEach(id => $("#" + id).addEventListener("input", ntHint));
-    $("#new-trip-form").addEventListener("click", e => { const b = e.target.closest("[data-nt-budget]"); if (b) { $("#nt-budget").value = b.dataset.ntBudget; ntHint(); } });
+    $("#new-trip-form").addEventListener("click", e => { const b = e.target.closest("[data-nt-budget]"); if (b) { $("#nt-budget").value = b.dataset.val || b.dataset.ntBudget; ntHint(); } });
     window.__ntHint = ntHint;
 
     $("#trip-list").addEventListener("click", e => {
@@ -1386,7 +1862,7 @@
     });
 
     const bind = (sel, key, num) => $(sel).addEventListener("input", e => {
-      trip[key] = num ? Math.max(0, +e.target.value || 0) : e.target.value;
+      trip[key] = num ? Math.max(0, fromCur(e.target.value)) : e.target.value;
       if (key === "name") $("#plan-title").textContent = trip.name || "Untitled trip";
       markEdited(); saveTrip(); refreshStops(); renderSummary();
       if (key === "start" || key === "end") renderFlights();
@@ -1404,8 +1880,8 @@
     // Typing in a stop updates numbers in place so the field keeps focus.
     $("#stops").addEventListener("input", e => {
       const el = e.target, s = stopOf(el); if (!s) return;
-      const num = v => v === "" ? null : Math.max(0, +v);
-      if (el.dataset.f === "nights") s.nights = Math.max(1, num(el.value) || 1);
+      const num = v => v === "" ? null : Math.max(0, fromCur(v));
+      if (el.dataset.f === "nights") s.nights = Math.max(1, +el.value || 1);
       else if (el.dataset.f === "daily") s.daily = num(el.value);
       else if (el.dataset.f === "travel") s.travel = num(el.value) || 0;
       else if (el.dataset.f === "notes") s.notes = el.value;
@@ -1415,8 +1891,19 @@
       else return; // the new-experience fields save only when added
       markEdited(); saveTrip(); refreshStops(); renderSummary();
     });
+    // A leg fare belongs to the journey into a stop, so after a stop is moved or removed it restarts at the
+    // usual fare for the new leg wherever the stop before it changed. Returns the old fares so Undo can put them back.
+    const clearMovedFares = before => { const was = new Map(before.map((x, i) => [x, before[i - 1] || null])), cleared = [];
+      trip.stops.forEach((x, i) => { const prev = trip.stops[i - 1] || null; if (!was.has(x) || was.get(x) === prev) return;
+        const j = prev && journey(prev.id, x.id); cleared.push([x, x.travel]); x.travel = j && j.options.length ? fareMid(j.options[0]) : 0; });
+      return cleared; };
     $("#stops").addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.applyOrder) { const ord = b.dataset.applyOrder.split(",").map(Number); if (ord.length !== trip.stops.length) return;
+        const before = trip.stops.map(s => s.id), next = ord.map(i => trip.stops[i]);
+        // A leg fare belongs to the journey into a stop, so it is cleared wherever the stop before it changed.
+        next.forEach((s, i) => { const prev = i ? next[i - 1].id : null, was = before.indexOf(s.id); if (i && (was < 1 || before[was - 1] !== prev)) s.travel = null; });
+        trip.stops = next; markEdited(); saveTrip(); renderStops(); renderSummary(); toast("Stops reordered for the cheapest route"); return; }
       const s = stopOf(b); if (!s) return;
       if (b.dataset.act === "minus" || b.dataset.act === "plus") {
         s.nights = Math.max(1, s.nights + (b.dataset.act === "plus" ? 1 : -1)); markEdited(); saveTrip(); refreshStops(); renderSummary();
@@ -1424,12 +1911,17 @@
       if (b.dataset.act === "open-sec" || b.dataset.act === "open-leg") {
         const sec = b.dataset.act === "open-leg" ? "gh" : b.dataset.sec, id = { gh: "gh", stay: "st", fun: "fn" }[sec] + "-" + s.key;
         openStops.add(s.key); renderStops();
-        requestAnimationFrame(() => { const el = document.getElementById(id); if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); el.classList.add("flash"); } }); return; }
+        requestAnimationFrame(() => { const el = document.getElementById(id); if (el) { el.scrollIntoView({ behavior: scrollMode(), block: "start" }); el.classList.add("flash"); } }); return; }
       if (b.dataset.useFare) { s.travel = +b.dataset.useFare; markEdited(); saveTrip(); renderStops(); renderSummary(); toast(`Fare set to ${money(s.travel)}`); return; }
       const i = trip.stops.indexOf(s), d = byId[s.id], act = b.dataset.act;
-      if (act === "remove") trip.stops.splice(i, 1);
-      else if (act === "up" && i > 0) [trip.stops[i - 1], trip.stops[i]] = [trip.stops[i], trip.stops[i - 1]];
-      else if (act === "down" && i < trip.stops.length - 1) [trip.stops[i + 1], trip.stops[i]] = [trip.stops[i], trip.stops[i + 1]];
+      const before = trip.stops.slice();
+      if (act === "remove") {
+        trip.stops.splice(i, 1);
+        const t0 = trip, cleared = clearMovedFares(before);
+        toast(`Removed ${d.name}`, () => { t0.stops.splice(Math.min(i, t0.stops.length), 0, s); cleared.forEach(([x, v]) => { x.travel = v; }); markEdited(); saveTrip(t0); if (trip === t0) { renderStops(); renderSummary(); } });
+      }
+      else if (act === "up" && i > 0) { [trip.stops[i - 1], trip.stops[i]] = [trip.stops[i], trip.stops[i - 1]]; clearMovedFares(before); }
+      else if (act === "down" && i < trip.stops.length - 1) { [trip.stops[i + 1], trip.stops[i]] = [trip.stops[i], trip.stops[i + 1]]; clearMovedFares(before); }
       else if (act === "toggle") { openStops.has(s.key) ? openStops.delete(s.key) : openStops.add(s.key); }
       else if (act === "swap" && byId[b.dataset.alt]) {
         const was = d.name; Object.assign(s, { id: b.dataset.alt, stay: null, daily: null, exps: [], booked: false });
@@ -1443,17 +1935,20 @@
       else if (b.dataset.idea != null) s.exps.push(Object.assign({}, expIdeas(d)[+b.dataset.idea]));
       else if (b.dataset.pickHostel != null) {
         const h = (picksOf(d).hostels || [])[+b.dataset.pickHostel]; if (!h) return;
-        s.stay = s.stay && s.stay.name === h.name ? null : { kind: "pick", label: h.name, name: h.name, perNight: h.from_usd || d.daily.bed, link: productUrl("booking", h.name, d) };
+        s.stay = s.stay && s.stay.name === h.name ? null : { kind: "pick", label: h.name, name: h.name, perNight: h.from_usd || d.daily.bed, link: productUrl(partnersFor("stays", d)[0] || "hostelworld", h.name, d) };
       }
       else if (b.dataset.pickExp != null) {
         const x = (picksOf(d).experiences || [])[+b.dataset.pickExp]; if (!x || s.exps.some(e => e.name === x.title)) return;
         s.exps.push({ name: x.title, cost: x.from_usd || 0 });
       }
-      else if (b.dataset.expDel != null) s.exps.splice(+b.dataset.expDel, 1);
+      else if (b.dataset.expDel != null) {
+        const n = +b.dataset.expDel, [x] = s.exps.splice(n, 1);
+        if (x) toast(`Removed ${x.name}`, () => { s.exps.splice(Math.min(n, s.exps.length), 0, x); markEdited(); saveTrip(); renderStops(); renderSummary(); });
+      }
       else if (act === "add-exp") {
         const box = b.closest(".stop-card"), name = $("[data-nx=name]", box).value.trim();
         if (!name) { $("[data-nx=name]", box).focus(); return; }
-        s.exps.push({ name, cost: Math.max(0, +$("[data-nx=cost]", box).value || 0) });
+        s.exps.push({ name, cost: Math.max(0, fromCur($("[data-nx=cost]", box).value)) });
       }
       else return;
       markEdited(); saveTrip(); renderStops(); renderSummary();
@@ -1473,7 +1968,7 @@
     $("#nt-error").hidden = true;
     if (open) {
       $("#nt-name").value = ""; $("#nt-start").value = nextMonthStart(); $("#nt-end").value = "";
-      $("#nt-budget").value = pref("budget") || "";
+      $("#nt-budget").value = pref("budget") ? niceCur(+pref("budget")) : "";
       $("#nt-budget").focus(); if (window.__ntHint) window.__ntHint();
     }
   }
@@ -1502,8 +1997,9 @@
     t.stops.push(s);
     saveTrip();
     if (location.hash === "#trip-" + t.id) { renderPlan();
-      requestAnimationFrame(() => { const el = $(`.stop[data-key="${s.key}"]`); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("flash"); } }); }
+      requestAnimationFrame(() => { const el = $(`.stop[data-key="${s.key}"]`); if (el) { el.scrollIntoView({ behavior: scrollMode(), block: "center" }); el.classList.add("flash"); } }); }
     toast(`Added ${byId[id].name} to ${t.name || "your trip"}`);
+    window.farTrack && window.farTrack("stop_added", { place: id, country: byId[id].countryId });
   }
 
   // What a day costs at a stop: the user's own figure, or the place's estimate with their chosen stay swapped in.
@@ -1586,8 +2082,9 @@
     $("#t-name").value = trip.name || "";
     $("#t-start").value = trip.start || "";
     $("#t-end").value = trip.end || "";
-    $("#t-budget").value = trip.budget || "";
-    $("#t-flights").value = trip.flights || "";
+    $("#t-budget").value = trip.budget ? inCur(trip.budget) : "";
+    $("#t-flights").value = trip.flights ? inCur(trip.flights) : "";
+    $("label[for=t-budget]").textContent = `Total budget (${CUR})`; $("label[for=t-flights]").textContent = `Flights (${CUR})`;
     $("#plan-title").textContent = trip.name || "Untitled trip";
     $("#plan-tabs").innerHTML = tripSteps(trip, tripStep);
     const onPlan = tripStep === "plan";
@@ -1670,6 +2167,7 @@
   const tripFrom = () => (trip && trip.from) || homeCity();
   function flightLinks(to, when, date, lead) {
     const w = Object.assign({}, when, date ? { date: isoLocal(date) } : {});
+    if (!LINKS_ON) return "";
     return `<p class="search-links">${lead}: ${partnersFor("flights", to).map(k => partnerLink(k, to, null, null, w)).join(" · ")}</p>`;
   }
   // The trip's flights out and home, with search links and a booked tick for each.
@@ -1684,7 +2182,7 @@
     const home = from ? { name: from, country: "", region: first.d.region } : null;
     const leg = (key, title, date, links) => `<div class="flight-leg ${fb[key] ? "is-booked" : ""}">
         <p><strong>${title}</strong>${date ? ` · ${fmtDate(date)}` : ""}</p>
-        ${fb[key] ? "" : `<div class="book-btns">${links}</div>`}
+        ${fb[key] || !links ? "" : `<div class="book-btns">${links}</div>`}
         <label class="booked-check"><input type="checkbox" data-flight="${key}"${fb[key] ? " checked" : ""}> Booked</label>
       </div>`;
     const out = partnersFor("flights", first.d).map(k => asButton(partnerLink(k, first.d, null, `Search ${PARTNER_NAMES[k]}`,
@@ -1692,7 +2190,7 @@
     const ret = home ? partnersFor("flights", first.d).map(k => asButton(partnerLink(k, home, null, `Search ${PARTNER_NAMES[k]}`,
       { fromName: last.d.name, fromPlace: last.d, date: back ? isoLocal(back) : "" }))).join("") : "";
     box.innerHTML = `<div class="flight-legs-grid">${leg("out", `${from ? esc(from) : "Home"} to ${esc(first.d.name)}`, first.from, out)
-      + leg("back", `${esc(last.d.name)} to ${from ? esc(from) : "home"}`, back, ret || `<p class="note">Add where you're flying from to search the flight home.</p>`)}</div>`
+      + leg("back", `${esc(last.d.name)} to ${from ? esc(from) : "home"}`, back, ret || (LINKS_ON ? `<p class="note">Add where you're flying from to search the flight home.</p>` : ""))}</div>`
       + `<p class="note">Add what you pay for both flights to "Flights" in the trip details.</p>`;
   }
   // The trip flows stop to stop. Between two stop cards sits a quiet connector: how people usually
@@ -1720,7 +2218,7 @@
       null, Object.assign(prev ? { fromPlace: prev, fromName: prev.name } : { fromName: home }, r.from ? { date: isoLocal(r.from) } : {})) : "";
     return `<section class="detail-sec" id="gh-${s.key}">
         <h4>${prev ? `Getting here from ${esc(prev.name)}` : `Getting to ${esc(d.name)}`}</h4>
-        <label class="leg-fare">${i === 0 ? "What getting here costs" : "Your fare"} <span class="fare-in">$<input data-f="travel" type="number" min="0" value="${s.travel || 0}" aria-label="Fare to ${esc(d.name)} in dollars"></span></label>
+        <label class="leg-fare">${i === 0 ? "What getting here costs" : "Your fare"} <span class="fare-in">${esc(curSym())}<input data-f="travel" type="number" inputmode="decimal" min="0" value="${inCur(s.travel || 0)}" aria-label="Fare to ${esc(d.name)} in ${CUR}"></span></label>
         ${prev ? compareHtml(prev.id, d.id, { use: s.key, compact: true, date: r.from ? isoLocal(r.from) : "" }) : `<p class="note">Your flight out is in the Flights section. Add what it costs to Flights in the trip details.</p>`}
         ${fly}${crossing ? "" : group("Rent a car", partnersFor("cars", d))}
       </section>`;
@@ -1742,12 +2240,12 @@
   function sleepRow(r) {
     const { s, d } = r, max = bedBudget(s);
     const own = s.stay && s.stay.link && /^https?:\/\//.test(s.stay.link)
-      ? `<a href="${esc(s.stay.link)}" target="_blank" rel="noopener">${esc(s.stay.name || "Your pick")}</a>` : "";
+      ? `<a href="${esc(s.stay.link)}" target="_blank" aria-describedby="newtab" rel="noopener">${esc(s.stay.name || "Your pick")}</a>` : "";
     const links = partnersFor("stays", d).map(k => partnerLink(k, d, null, null, Object.assign({}, stayWhen(r), { maxPrice: max }))).join(" · ");
     return `<div class="stop-sleep ${s.booked ? "is-booked" : ""}">
         <span class="sleep-text">${s.booked ? `Bed booked${s.stay && s.stay.name ? `: ${esc(s.stay.name)}` : ""}`
           : `Beds up to <strong class="num">${money(max)}</strong> a night${(() => { const h = (picksOf(d).hostels || []).find(x => !x.from_usd || x.from_usd <= max) || (picksOf(d).hostels || [])[0];
-              return h && !s.stay ? `. Top pick: <a href="${esc(productUrl("booking", h.name, d, stayWhen(r)))}" target="_blank" rel="${productRel("booking")}">${esc(h.name)}</a>${h.from_usd ? ` from ${money(h.from_usd)}` : ""}${h.rating ? `, ${(+h.rating).toFixed(1)}/10` : ""}` : ""; })()}`}</span>
+              return h && !s.stay ? `. Top pick: ${partnerEnabled("hostelworld") ? `<a href="${esc(productUrl("hostelworld", h.name, d, stayWhen(r)))}" aria-describedby="newtab" ${affiliateAttrs("hostelworld", "plan-stop", d)}>${esc(h.name)}</a>` : `<strong>${esc(h.name)}</strong>`}${h.from_usd ? ` from ${money(h.from_usd)}` : ""}${h.rating ? `, ${(+h.rating).toFixed(1)}/10` : ""}` : ""; })()}`}</span>
         ${s.booked ? own : `<span class="sleep-links">${own ? own + " · " : ""}${links}</span>`}
         <label class="booked-check"><input type="checkbox" data-f="booked"${s.booked ? " checked" : ""}> Booked</label>
       </div>`;
@@ -1761,7 +2259,7 @@
       ${legDetail(r)}
       <section class="detail-sec" id="bd-${s.key}">
         <h4>Daily budget</h4>
-        <div class="budget-row"><label for="d-${s.key}">Spend per day here (USD)</label><input id="d-${s.key}" data-f="daily" type="number" min="0" placeholder="${Math.round(autoDaily(s))}" value="${s.daily ?? ""}">
+        <div class="budget-row"><label for="d-${s.key}">Spend per day here (${CUR})</label><input id="d-${s.key}" data-f="daily" type="number" inputmode="decimal" min="0" placeholder="${inCur(autoDaily(s))}" value="${inCur(s.daily)}">
           <span class="daily-hint muted small">${s.daily != null ? "Your own figure" : `Leave blank to use about ${money(Math.round(autoDaily(s)))}, a typical budget day in ${esc(d.name)}`}</span></div>
       </section>
       <section class="detail-sec" id="st-${s.key}">
@@ -1776,27 +2274,27 @@
             <span>Somewhere I found</span><strong class="num">enter the price</strong></button>
         </div>
         ${s.stay ? `<div class="stay-fields">
-          <div class="field"><label for="sn-${s.key}">Name of the place${s.booked ? " you booked" : ""}</label><input id="sn-${s.key}" data-sf="name" type="text" placeholder="e.g. the hostel you picked" value="${esc(s.stay.name || "")}"></div>
-          <div class="field"><label for="sp-${s.key}">Price per night ($)</label><input id="sp-${s.key}" data-sf="perNight" type="number" min="0" value="${s.stay.perNight ?? ""}"></div>
-          <div class="field"><label for="sl-${s.key}">Booking link</label><input id="sl-${s.key}" data-sf="link" type="url" placeholder="https://" value="${esc(s.stay.link || "")}"></div>
+          <div class="field"><label for="sn-${s.key}">Name of the place${s.booked ? " you booked" : ""}</label><input id="sn-${s.key}" data-sf="name" type="text" autocomplete="off" placeholder="e.g. the hostel you picked" value="${esc(s.stay.name || "")}"></div>
+          <div class="field"><label for="sp-${s.key}">Price per night (${esc(curSym())})</label><input id="sp-${s.key}" data-sf="perNight" type="number" inputmode="decimal" min="0" value="${inCur(s.stay.perNight)}"></div>
+          <div class="field"><label for="sl-${s.key}">Booking link</label><input id="sl-${s.key}" data-sf="link" type="url" autocomplete="off" placeholder="https://" value="${esc(s.stay.link || "")}"></div>
         </div>
-        ${s.stay.link && /^https?:\/\//.test(s.stay.link) ? `<p class="note"><a href="${esc(s.stay.link)}" target="_blank" rel="noopener">Open your booking link</a></p>` : ""}` : `<p class="note">Pick a type of stay to price it in, then add the exact place once you find it.</p>`}
+        ${s.stay.link && /^https?:\/\//.test(s.stay.link) ? `<p class="note"><a href="${esc(s.stay.link)}" target="_blank" aria-describedby="newtab" rel="noopener">Open your booking link</a></p>` : ""}` : `<p class="note">Pick a type of stay to price it in, then add the exact place once you find it.</p>`}
       </section>
       <section class="detail-sec" id="fn-${s.key}">
         <h4>Things to do</h4>
-        ${expCards(d, { fallback: false }) ? `<p class="idea-head">Popular experiences in the area</p>${expCards(d, { plan: true, has: n => s.exps.some(e => e.name === n) })}` : ""}
+        ${expCards(d, { fallback: false }) ? `<p class="idea-head">Popular experiences in the area</p>${expCards(d, { plan: true, walk: false, has: n => s.exps.some(e => e.name === n) })}` : ""}
         ${s.exps.length ? `<ul class="exp-list">${s.exps.map((x, n) => `<li>
           <span>${esc(x.name)}</span>
           <label class="sr-only" for="ec-${s.key}-${n}">Cost of ${esc(x.name)}</label>
-          <span class="exp-cost">$<input id="ec-${s.key}-${n}" data-ec="${n}" type="number" min="0" value="${x.cost || 0}"></span>
+          <span class="exp-cost">${esc(curSym())}<input id="ec-${s.key}-${n}" data-ec="${n}" type="number" inputmode="decimal" min="0" value="${inCur(x.cost || 0)}"></span>
           <button class="icon-btn" type="button" data-exp-del="${n}" aria-label="Remove ${esc(x.name)}">✕</button></li>`).join("")}</ul>` : `<p class="note">No experiences added yet.</p>`}
         ${ideas.length ? `<p class="idea-head">Ideas for ${esc(d.name)}, with rough costs</p>
         <div class="ideas">${ideas.map(x => `<button type="button" class="idea" data-idea="${x.n}"><span>+ ${esc(x.name)}</span><strong class="num">${money(x.cost)}</strong></button>`).join("")}</div>` : ""}
         <div class="exp-add">
           <label class="sr-only" for="nx-${s.key}">Experience name</label>
-          <input id="nx-${s.key}" data-nx="name" type="text" placeholder="Add your own, e.g. Ha Long Bay cruise">
-          <label class="sr-only" for="nc-${s.key}">Cost in dollars</label>
-          <input id="nc-${s.key}" data-nx="cost" type="number" min="0" placeholder="$">
+          <input id="nx-${s.key}" data-nx="name" type="text" autocomplete="off" placeholder="Add your own, e.g. Ha Long Bay cruise">
+          <label class="sr-only" for="nc-${s.key}">Cost in ${CUR}</label>
+          <input id="nc-${s.key}" data-nx="cost" type="number" inputmode="decimal" min="0" placeholder="${esc(curSym())}">
           <button class="btn small" type="button" data-act="add-exp">Add</button>
         </div>
         ${searchLinks(d, "experiences", null, "Book tours and tickets")}
@@ -1808,6 +2306,14 @@
     </div>`;
   }
 
+  // The obvious next step once a place is on the trip: beds there (dated, with the bed budget in mind) and things to do.
+  function stopBook(r) {
+    const { s, d } = r, w = stayWhen(r);
+    const bed = !s.booked && partnersFor("stays", d)[0], P = "plan-stop";
+    const bedA = bed ? `<a class="sb-link" href="${esc(partnerUrl(bed, d, null, w ? Object.assign({}, w, { maxPrice: bedBudget(s) }) : { maxPrice: bedBudget(s) }))}" aria-describedby="newtab" ${affiliateAttrs(bed, P, d)}><span class="sb-ic" aria-hidden="true">${DOCK_IC.bed}</span><span><strong>Hostels in ${esc(d.name)}</strong><small>Up to ${money(bedBudget(s))} a night fits your plan · ${PARTNER_NAMES[bed]}</small></span></a>` : "";
+    const funA = partnerEnabled("getyourguide") ? `<a class="sb-link" href="${esc(partnerUrl("getyourguide", d))}" aria-describedby="newtab" ${affiliateAttrs("getyourguide", P, d)}><span class="sb-ic" aria-hidden="true">${DOCK_IC.ticket}</span><span><strong>Things to do in ${esc(d.name)}</strong><small>Tours, day trips and tickets · GetYourGuide</small></span></a>` : "";
+    return bedA || funA ? `<div class="stop-book">${bedA}${funA}</div>` : "";
+  }
   // What a stop has sorted, as small status chips on the closed card. Each opens the stop at that section.
   function stopStatus(r) {
     const { s, d, i } = r, tick = '<span class="ok-dot" aria-hidden="true">✓</span>';
@@ -1817,9 +2323,37 @@
     const chip = (sec, on, html) => `<button type="button" class="st-chip${on ? " set" : ""}" data-act="open-sec" data-sec="${sec}">${html}</button>`;
     return chip("stay", s.stay || s.booked, bed) + chip("fun", s.exps.length, fun) + (go ? chip("gh", s.travel, go) : "");
   }
+  // "Find the cheapest order": with three or more stops, tries every order that keeps the first stop
+  // where it is (up to 8 stops) and costs each leg at its cheapest way to travel, from the same journey
+  // data the Getting there planner uses. Only offered when it saves real money or time.
+  const legCost = (a, b) => { if (a === b) return { usd: 0, h: 0 }; const o = journey(a, b).options[0]; return o ? { usd: fareMid(o), h: o.hours } : { usd: 999, h: 99 }; };
+  function stopOrderCost(ids) { let usd = 0, h = 0; for (let i = 1; i < ids.length; i++) { const c = legCost(ids[i - 1], ids[i]); usd += c.usd; h += c.h; } return { usd, h }; }
+  function cheapestOrder(stops) {
+    const ids = stops.map(s => s.id); if (ids.length < 3 || ids.length > 8) return null;
+    const now = stopOrderCost(ids); let best = { order: stops.map((s, i) => i), ...now };
+    const rest = ids.slice(1).map((x, i) => i + 1);
+    // A new order only counts when every leg it adds is a researched journey, so a rough distance estimate
+    // never talks someone into a route that doesn't really run (Pai is reached through Chiang Mai, for example).
+    const pair = (a, b) => [a, b].sort().join("|"), had = new Set(ids.slice(1).map((x, i) => pair(ids[i], x)));
+    const real = o => o.every((x, i) => !i || had.has(pair(ids[o[i - 1]], ids[x])) || journey(ids[o[i - 1]], ids[x]).curated);
+    const perm = (arr, pre) => { if (!arr.length) { const o = [0, ...pre]; if (!real(o)) return; const c = stopOrderCost(o.map(i => ids[i]));
+        if (c.usd < best.usd - 0.5 || (Math.abs(c.usd - best.usd) <= 0.5 && c.h < best.h - 0.1)) best = { order: o, ...c }; return; }
+      arr.forEach((x, i) => perm(arr.slice(0, i).concat(arr.slice(i + 1)), pre.concat(x))); };
+    perm(rest, []);
+    const save = now.usd - best.usd, saveH = now.h - best.h;
+    return save >= Math.max(8, now.usd * 0.1) || (save >= 0 && saveH >= 3) ? { order: best.order, save, saveH, now } : null;
+  }
+  function orderHint() {
+    const r = cheapestOrder(trip.stops); if (!r) return "";
+    const names = r.order.map(i => esc(byId[trip.stops[i].id].name));
+    return `<div class="order-hint" role="note"><div><p class="eyebrow">Cheaper route</p>
+      <p><strong>Save about ${money(Math.round(r.save))}${r.saveH >= 1 ? ` and ${hrs(r.saveH)}` : ""}</strong> on getting around by going ${names.join(" → ")}.</p>
+      <p class="muted small">Based on the cheapest way to travel each leg. Your first stop stays first.</p></div>
+      <button type="button" class="btn small" data-apply-order="${r.order.join(",")}">Use this order</button></div>`;
+  }
   function renderStops() {
     const rows = stopRows();
-    $("#stops").innerHTML = rows.length ? rows.map((r, idx) => {
+    $("#stops").innerHTML = (rows.length ? orderHint() : "") + (rows.length ? rows.map((r, idx) => {
       const { s, d } = r, open = openStops.has(s.key);
       return `${legLine(r)}<div class="stop${open ? " is-open" : ""}" data-key="${s.key}" data-map-i="${idx}">
         <div class="stop-rail"><span class="stop-dot">${idx + 1}</span>${idx < rows.length - 1 ? '<span class="stop-line"></span>' : ""}</div>
@@ -1838,12 +2372,13 @@
               <div class="stop-row">
                 <div class="stepper" role="group" aria-label="Days in ${esc(d.name)}">
                   <button type="button" data-act="minus" aria-label="One day less">−</button>
-                  <label><input id="n-${s.key}" data-f="nights" type="number" min="1" value="${s.nights}" aria-label="Days in ${esc(d.name)}"><span>day${s.nights === 1 ? "" : "s"}</span></label>
+                  <label><input id="n-${s.key}" data-f="nights" type="number" inputmode="numeric" min="1" value="${s.nights}" aria-label="Days in ${esc(d.name)}"><span>day${s.nights === 1 ? "" : "s"}</span></label>
                   <button type="button" data-act="plus" aria-label="One day more">+</button>
                 </div>
                 <div class="stop-total"><span>Stop total</span><strong class="num">${money(stopCost(s))}</strong></div>
               </div>
               <div class="stop-chips">${stopStatus(r)}</div>
+              ${stopBook(r)}
               ${swapHint(r)}
             </div>
           </div>
@@ -1852,7 +2387,7 @@
         </article>
       </div>`;
     }).join("")
-      : `<div class="empty stops-empty"><strong>No stops yet.</strong> Search for a place above, or add places from the <a href="#explore">Explore</a> page. A name and a number of days is all a stop needs.</div>`;  renderFlights();
+      : `<div class="empty stops-empty"><strong>No stops yet.</strong> Search for a place above, or add places from the <a href="#explore">Explore</a> page. A name and a number of days is all a stop needs.</div>`);  renderFlights();
     tripMap(rows);
   }
   // The trip's route on a map, rebuilt only when the stops or their order change.
@@ -1871,7 +2406,7 @@
     const { nights, ground, exps, travel, flights, total, budget, end, available } = totals(trip);
     const over = budget && total > budget, cov = daysCovered(trip);
     const pct = budget ? Math.min(100, total / budget * 100) : 0;
-    const days = available == null ? "" : nights > available
+    const days = available == null ? "" : available < 0 ? `<span class="status-pill over">End date is before the start date</span>` : nights > available
       ? `<span class="status-pill over">${nights - available} day${nights - available === 1 ? "" : "s"} past your end date</span>`
       : `<span class="status-pill ok">${nights} of ${available} days planned</span>`;
     $("#trip-bar").innerHTML = `<span><span class="trip-bar-label">Trip total</span><strong class="num">${money(total)}</strong></span>
@@ -1884,7 +2419,7 @@
     const { nights, ground, exps, travel, flights, total, budget, end, available } = totals(trip);
     const over = budget && total > budget, cov = daysCovered(trip);
     const pct = budget ? Math.min(100, total / budget * 100) : 0;
-    const days = available == null ? "" : nights > available
+    const days = available == null ? "" : available < 0 ? `<span class="status-pill over">End date is before the start date</span>` : nights > available
       ? `<span class="status-pill over">${nights - available} day${nights - available === 1 ? "" : "s"} past your end date</span>`
       : `<span class="status-pill ok">${nights} of ${available} days planned</span>`;
     return `
@@ -1937,9 +2472,81 @@
     try {
       if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: trip.name || "My trip", url });
       else { await navigator.clipboard.writeText(url); toast("Trip link copied. Anyone who opens it gets their own copy."); }
+      window.farTrack && window.farTrack("trip_shared", { stops: trip.stops.length });
     } catch (e) { if (e && e.name !== "AbortError") window.prompt("Copy this link to share your trip", url); }
   }
 
+
+  /* ---------- Export: PDF (through the browser's print dialog) and a trip file ---------- */
+  // The PDF is a clean print layout drawn into #print-view; the browser's "Save as PDF" makes the file,
+  // so no library or server is needed. Booking links are printed as clickable links in the PDF.
+  function printTrip() {
+    if (!trip || !trip.stops.length) { toast("Add a stop before saving this trip as a PDF."); return; }
+    const x = totals(trip), rows = stopRows();
+    const wd = d => d ? d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
+    const link = (key, d, label, w) => { const u = key === "hostelworld" || key === "getyourguide" ? partnerUrl(key, d, null, w) : ""; return u ? `<a href="${esc(u)}">${label}</a>` : ""; };
+    const stopHtml = r => {
+      const { s, d, i, from, to } = r, prev = i > 0 ? byId[trip.stops[i - 1].id] : null;
+      const o = prev ? (journey(prev.id, d.id).options || [])[0] : null;
+      const bookLinks = [link("hostelworld", d, `Hostels in ${esc(d.name)} on Hostelworld`, stayWhen(r)), link("getyourguide", d, `Things to do in ${esc(d.name)} on GetYourGuide`)].filter(Boolean);
+      return `<section class="pv-stop">
+        <div class="pv-stop-head"><span class="pv-n">${i + 1}</span><div><h3>${esc(d.name)}<small>, ${esc(d.country)}</small></h3>
+          <p>${from ? `${wd(from)} to ${wd(to)} · ` : ""}${plural(s.nights, "night")} · about ${money(stopDaily(s))} a day</p></div><b class="num">${money(stopCost(s))}</b></div>
+        ${prev ? `<p class="pv-leg"><strong>Getting here from ${esc(prev.name)}:</strong> ${o ? `${modeName(o.mode)}, about ${hrs(o.hours)}` : "see the planner for options"}${s.travel ? `, ${money(s.travel)}` : ""}</p>` : ""}
+        <p>${esc(d.highlight)}</p>
+        <ul class="pv-list">
+          <li><strong>Bed:</strong> ${s.stay && (s.stay.name || s.stay.label) ? esc(s.stay.name || s.stay.label) : `budget up to ${money(bedBudget(s))} a night`}${s.booked ? " (booked)" : ""}</li>
+          ${s.exps.length ? `<li><strong>Things to do:</strong> ${s.exps.map(e => `${esc(e.name)}${e.cost ? ` (${money(e.cost)})` : ""}`).join("; ")}</li>` : ""}
+          <li><strong>Money tip:</strong> ${esc(d.tip)}</li>
+          ${s.notes ? `<li><strong>Your notes:</strong> ${esc(s.notes)}</li>` : ""}
+          ${bookLinks.length ? `<li><strong>Book:</strong> ${bookLinks.join(" · ")}</li>` : ""}
+        </ul></section>`;
+    };
+    const box = $("#print-view");
+    box.innerHTML = `<header class="pv-head"><p class="pv-brand">Farther · travel longer for less</p><h1>${esc(trip.name || "My trip")}</h1>
+        <p>${trip.start ? `${wd(addDays(trip.start, 0))} to ${wd(x.end)} · ` : ""}${plural(x.nights, "day")} · ${plural(rows.length, "stop")} in ${esc([...new Set(rows.map(r => r.d.country))].join(", "))}</p></header>
+      <section class="pv-sum"><div><span>Trip total</span><b class="num">${money(x.total)}</b></div><div><span>A day on the ground</span><b class="num">${x.nights ? money(x.ground / x.nights) : money(0)}</b></div>
+        ${x.budget ? `<div><span>Budget</span><b class="num">${money(x.budget)}</b></div><div><span>${x.total > x.budget ? "Over by" : "Left"}</span><b class="num">${money(Math.abs(x.budget - x.total))}</b></div>` : ""}</section>
+      <table class="pv-table"><tbody><tr><th>Daily spending</th><td class="num">${money(x.ground)}</td></tr><tr><th>Experiences</th><td class="num">${money(x.exps)}</td></tr>
+        <tr><th>Buses and trains</th><td class="num">${money(x.travel)}</td></tr><tr><th>Flights</th><td class="num">${money(x.flights)}</td></tr><tr class="pv-tot"><th>Total</th><td class="num">${money(x.total)}</td></tr></tbody></table>
+      <h2>Day by day</h2>${rows.map(stopHtml).join("")}
+      <footer class="pv-foot"><p>Costs are per person in ${esc(CUR)}, planning estimates from Farther's researched prices (checked ${DATA_CHECKED}). Check live prices before you book.${anyPartnerShown() ? " Booking links are partner links: Farther may earn a small commission at no extra cost to you." : ""}</p>
+        <p>Open and edit this trip: ${esc(location.href.split("#")[0])}#share-${shareCode(trip)}</p></footer>`;
+    window.farTrack && window.farTrack("trip_pdf", { stops: rows.length, days: x.nights });
+    const title = document.title; document.title = (trip.name || "My trip") + " · Farther";
+    document.documentElement.classList.add("printing-trip");
+    // Some phone browsers return from print() before the dialog closes, so the print layout stays until
+    // the dialog reports it's done, or the traveller moves to another page.
+    const done = () => { document.documentElement.classList.remove("printing-trip"); document.title = title; removeEventListener("afterprint", done); removeEventListener("hashchange", done); };
+    addEventListener("afterprint", done); addEventListener("hashchange", done);
+    setTimeout(() => window.print(), 60);
+  }
+  // A trip file (.json) holds the whole trip, notes and spending included, for backups or moving browsers.
+  function exportTrip() {
+    if (!trip) return;
+    const data = { farther: 1, exported: new Date().toISOString(), trip: Object.assign({}, trip) };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `${(trip.name || "trip").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "trip"}.farther.json`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    window.farTrack && window.farTrack("trip_exported", { stops: trip.stops.length });
+    toast("Trip file downloaded. Open it from My Trips on any browser.");
+  }
+  // Importing adds a copy; it never overwrites a trip that's already here.
+  function importTripFile(file) {
+    const rd = new FileReader();
+    rd.onload = () => {
+      let x; try { x = JSON.parse(rd.result); } catch (e) { toast("That file isn't a Farther trip."); return; }
+      const src = x && x.trip;
+      if (!src || !Array.isArray(src.stops)) { toast("That file isn't a Farther trip."); return; }
+      const t = normalizeTrip(Object.assign({}, src, { id: newId(), example: false, created: Date.now(), name: src.name ? `${src.name}${trips.some(z => z.name === src.name) ? " (copy)" : ""}` : "Imported trip" }));
+      if (!t.stops.length) { toast("That trip has no stops we recognise."); return; }
+      t.stops.forEach(st => { st.key = newId(); });
+      trips = trips.filter(z => !z.example); trips.unshift(t); trip = t; saveTrip(t);
+      toast("Trip imported"); location.hash = "#trip-" + t.id;
+    };
+    rd.readAsText(file);
+  }
   /* ---------- Trip steps: Plan, Budget, Book, Track ---------- */
   // One trip, four steps, one bar along the top of each. The Plan step is the planner; Budget is the
   // money laid out stop by stop; Book is the checklist of everything to book; Track is spending on the road.
@@ -1959,14 +2566,32 @@
 
   // Everything a trip needs booking, in the order it happens, with dates from the plan.
   const BK_IC = { flight: PLANE_IC.replace(/14/g, "18"), bed: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/></svg>', leg: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="13" rx="3"/><path d="M4 11h16M8 20v-3M16 20v-3"/></svg>', exp: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 0 0 4v4h16v-4a2 2 0 0 1 0-4V4H4z"/><path d="M14 4v12"/></svg>', data: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 18v-2M9.5 18v-5M14 18v-8M18.5 18V6"/></svg>', extra: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/></svg>' };
+  const INSURANCE_4WK = 62.72;
+  // Farther regions that sit inside one Airalo regional plan (airalo.com/<slug>-esim, checked October 2026).
+  const AIRALO_REGION = { "Southeast Asia": ["asia", "Asia"], "East Asia": ["asia", "Asia"], "South Asia": ["asia", "Asia"],
+    "Europe & Caucasus": ["europe", "Europe"], "Latin America": ["latin-america", "Latin America"] };
+  // A short "before you go" list (Wanderlog keeps lists like this next to the plan). Ticks save with the trip.
+  const PREP = [["passport", "Passport valid for 6 months after you get home", "Many countries refuse entry with less."],
+    ["visa", "Visas and entry rules checked", "Each country's Safety and data tab has the basics. Confirm on the official site."],
+    ["card", "A bank card with no foreign transaction fees", "Saves around 3% on every payment and withdrawal."],
+    ["copies", "Photos of your passport and insurance in your email", "Makes a lost passport or a claim far less painful."],
+    ["maps", "Offline maps downloaded", "Handy on buses and when your data runs out."],
+    ["lock", "A padlock for hostel lockers", "Most hostels have lockers but not locks."],
+    ["towel", "A quick-dry towel and earplugs", "Many dorms charge for towels, and someone always snores."],
+    ["arrive", "Your first bed's address saved offline", "Screenshot the booking, the map and the hostel's number in case your data isn't working when you land."],
+    ["late", "The hostel knows if you'll arrive late", "Send a message with your arrival time so someone leaves the door code or waits up."]];
   function bookItems() {
     const rows = stopRows(); if (!rows.length) return [];
     const fb = trip.flightsBooked || {}, xb = trip.extrasBooked || {}, from = tripFrom();
     const first = rows[0], last = rows[rows.length - 1], back = trip.end ? addDays(trip.end, 0) : last.to;
     const half = trip.flights ? Math.round(trip.flights / 2) : 0, out = [];
     const flightLinks = (to, opts) => partnersFor("flights", to).map(k => asButton(partnerLink(k, to, null, `Search ${PARTNER_NAMES[k]}`, opts))).join("");
-    out.push({ key: "fl:out", kind: "flight", title: `Flight to ${esc(first.d.name)}`, sub: `${from ? `From ${esc(from)}` : "From home"}${first.from ? `, ${fmtDate(first.from)}` : ""}`,
+    // Kiwi.com's cheapest results often join two airlines on separate tickets; worth knowing before paying.
+    out.push({ key: "fl:out", kind: "flight", title: `Flight to ${esc(first.d.name)}`, sub: `${from ? `From ${esc(from)}` : "From home"}${first.from ? `, ${fmtDate(first.from)}` : ""}. Cheap fares often join two airlines on separate tickets, so check the bag allowance and how long you get to change planes.`,
       cost: half, done: !!fb.out, links: flightLinks(first.d, { fromName: from, date: first.from ? isoLocal(first.from) : "" }) });
+    // Getting from the airport to the first bed is the part people most often leave to chance on a late landing.
+    out.push({ key: "xt:transfer", kind: "leg", title: `Airport to your bed in ${esc(first.d.name)}`, sub: "Landing after dark? A booked pickup saves haggling with a tired brain. Otherwise look up the official taxi rank or train before you fly.",
+      cost: 0, done: !!xb.transfer, links: partnerEnabled("getyourguide") ? `<a class="btn small soft" href="${esc(productUrl("getyourguide", "airport transfer", first.d))}" aria-describedby="newtab" ${affiliateAttrs("getyourguide", "book-step", first.d)}>Find a pickup</a>` : "" });
     rows.forEach(r => {
       const { s, d, i } = r, prev = i > 0 ? byId[trip.stops[i - 1].id] : null;
       if (prev) {
@@ -1976,22 +2601,29 @@
           cost: s.travel || (o ? fareMid(o) : 0), done: !!s.legBooked, links: o ? asButton(bookLinks(o, prev, d, r.from ? isoLocal(r.from) : "")) : "" });
       }
       const own = s.stay && s.stay.link && /^https?:\/\//.test(s.stay.link), max = bedBudget(s);
-      out.push({ key: `bd:${s.key}`, kind: "bed", title: `${s.stay && s.stay.name ? esc(s.stay.name) : "A bed"} in ${esc(d.name)}`,
+      out.push({ key: `bd:${s.key}`, kind: "bed", title: `${i === 0 && !s.booked ? `<span class="bk-first">Book first</span>` : ""}${s.stay && s.stay.name ? esc(s.stay.name) : "A bed"} in ${esc(d.name)}`,
         sub: `${r.from ? `${fmtDate(r.from)} to ${fmtDate(r.to)}, ` : ""}${plural(s.nights, "night")}${own ? "" : `, up to ${money(max)} a night`}`,
         cost: s.nights * (s.stay && s.stay.perNight ? s.stay.perNight : max), done: !!s.booked,
-        links: own ? `<a class="btn small soft" href="${esc(s.stay.link)}" target="_blank" rel="noopener">Book ${esc(s.stay.name || "your pick")}</a>`
+        links: own ? `<a class="btn small soft" href="${esc(s.stay.link)}" target="_blank" aria-describedby="newtab" rel="noopener">Book ${esc(s.stay.name || "your pick")}</a>`
           : partnersFor("stays", d).map(k => asButton(partnerLink(k, d, null, PARTNER_NAMES[k], Object.assign({}, stayWhen(r), { maxPrice: max })))).join("") });
       s.exps.forEach((e, j) => out.push({ key: `ex:${s.key}:${j}`, kind: "exp", title: esc(e.name), sub: `In ${esc(d.name)}`, cost: e.cost || 0, done: !!e.booked,
-        links: `<a class="btn small soft" href="${esc(productUrl("getyourguide", e.name, d))}" target="_blank" rel="${productRel("getyourguide")}">Find on GetYourGuide</a>` }));
+        links: partnerEnabled("getyourguide") ? `<a class="btn small soft" href="${esc(productUrl("getyourguide", e.name, d))}" aria-describedby="newtab" ${affiliateAttrs("getyourguide", "book-step", d)}>Find on GetYourGuide</a>` : "" }));
     });
     out.push({ key: "fl:back", kind: "flight", title: from ? `Flight home to ${esc(from)}` : "Flight home", sub: `From ${esc(last.d.name)}${back ? `, ${fmtDate(back)}` : ""}`,
       cost: half, done: !!fb.back, links: from ? flightLinks({ name: from, country: "", region: first.d.region }, { fromName: last.d.name, fromPlace: last.d, date: back ? isoLocal(back) : "" })
-        : `<span class="note">Add where you fly from in the Plan step to search this.</span>` });
+        : partnersFor("flights", first.d).length ? `<span class="note">Add where you fly from in the Plan step to search this.</span>` : "" });
     const countries = [...new Map(rows.map(r => [r.d.countryId, r.d])).values()];
-    out.push({ key: "xt:insurance", kind: "extra", title: "Travel insurance", sub: "Covers you for the whole trip", cost: 0, done: !!xb.insurance,
+    // SafetyWing's Essential plan is sold per 4 weeks; its price for ages 18 to 39 was checked in October 2026.
+    const days = totals(trip).nights, cover = Math.max(1, Math.ceil(days / 28)) * INSURANCE_4WK;
+    out.push({ key: "xt:insurance", kind: "extra", title: "Travel insurance", sub: `SafetyWing Essential for ${plural(days, "day")}, ${money(INSURANCE_4WK)} per 4 weeks at ages 18 to 39 (checked October 2026). Start it before you leave or once you're away.`, cost: Math.round(cover), done: !!xb.insurance,
       links: asButton(partnerLink("safetywing", first.d, null, "Get a SafetyWing quote")) });
-    out.push({ key: "xt:esim", kind: "extra", title: "Mobile data", kind2: "data", sub: countries.length > 1 ? `An eSIM for ${countries.map(d => esc(d.country)).join(", ")}` : `An eSIM for ${esc(first.d.country)}`, cost: 0, done: !!xb.esim,
-      links: countries.slice(0, 4).map(d => asButton(partnerLink("airalo", d, null, `${esc(d.country)} eSIM`))).join("") });
+    // Two or more countries in one of Airalo's regions: one regional eSIM saves swapping plans at each border.
+    const simRegion = countries.length > 1 && AIRALO_REGION[first.d.region], oneSim = simRegion && countries.every(d => AIRALO_REGION[d.region] === simRegion);
+    out.push({ key: "xt:esim", kind: "extra", title: "Mobile data", kind2: "data", cost: 0, done: !!xb.esim,
+      sub: oneSim ? `One ${simRegion[1]} eSIM can cover ${countries.map(d => esc(d.country)).join(", ")}, so you don't buy a new plan at every border. Check each country is on its list.`
+        : countries.length > 1 ? `An eSIM for ${countries.map(d => esc(d.country)).join(", ")}` : `An eSIM for ${esc(first.d.country)}`,
+      links: oneSim ? asButton(partnerLink("airalo", { airaloRegion: simRegion[0] }, null, `${simRegion[1]} regional eSIM`)) + countries.slice(0, 3).map(d => partnerLink("airalo", d, null, `${esc(d.country)} only`).replace("<a ", '<a class="pick-compare" ')).join("")
+        : countries.slice(0, 4).map(d => asButton(partnerLink("airalo", d, null, `${esc(d.country)} eSIM`))).join("") });
     return out;
   }
   function setBooked(key, on) {
@@ -2008,7 +2640,7 @@
     const sum = l => l.reduce((a, x) => a + (x.cost || 0), 0), pct = items.length ? done.length / items.length * 100 : 0;
     box.innerHTML = `<div class="book-step">
         <div class="bk-head"><div><p class="eyebrow">Step 3</p><h3>Book your trip</h3>
-          <p class="muted">Everything to book, in the order you'll need it. Dates come from your plan, so each link opens on the right days. Tick things off as you go.</p></div>
+          <p class="muted">Everything to book, in the order you'll need it. ${LINKS_ON ? "Dates come from your plan, so each link opens on the right days." : "Dates and prices come from your plan."} Tick things off as you go.</p></div>
           <div class="bk-prog"><p><strong class="num">${done.length} of ${items.length}</strong> booked</p><div class="meter"><i style="width:${pct.toFixed(1)}%"></i></div>
             <small>${sum(done) ? `About ${money(sum(done))} of ${money(sum(items))} locked in` : `About ${money(sum(items))} to book in all`}</small></div></div>
         <ol class="bk-list">${items.map(x => `<li class="bk-row${x.done ? " is-booked" : ""}">
@@ -2017,7 +2649,9 @@
           <span class="bk-cost num">${x.cost ? money(x.cost) : ""}</span>
           <div class="bk-act">${x.done ? `<span class="bk-done">Booked</span>` : x.links}</div>
           <label class="booked-check"><input type="checkbox" data-bk="${x.key}"${x.done ? " checked" : ""}> Booked</label></li>`).join("")}</ol>
-        <p class="note">Prices are our estimates from your plan. ${anyTracked() ? `Some links earn us a small commission at no extra cost to you. <a href="#money">How we make money</a>` : ""}</p>
+        <p class="note">Prices are our estimates from your plan. ${anyPartnerShown() ? `Some are partner links: if you book through one we may earn a small commission, at no extra cost to you. <a href="#money">How we make money</a>` : ""}</p>
+        <section class="prep"><div class="prep-head"><h3>Before you go</h3><p class="muted"><span class="num" id="prep-n">${PREP.filter(([k]) => (trip.prep || {})[k]).length} of ${PREP.length}</span> sorted</p></div>
+          <ul class="prep-list">${PREP.map(([k, l, why]) => `<li><label class="prep-item${(trip.prep || {})[k] ? " is-done" : ""}"><input type="checkbox" data-prep="${k}"${(trip.prep || {})[k] ? " checked" : ""}><span><strong>${l}</strong><small>${why}</small></span></label></li>`).join("")}</ul></section>
         ${stepNext(`#track-${trip.id}`, "Next: track your spending")}
       </div>`;
   }
@@ -2026,7 +2660,7 @@
     box.innerHTML = `<div class="budget-step">
         <div class="bk-head"><div><p class="eyebrow">Step 2</p><h3>Your budget</h3>
           <p class="muted">What each day costs, where the money goes, and how it splits stop by stop.</p></div>
-          <div class="field bs-budget"><label for="bs-budget">Total budget (USD)</label><input id="bs-budget" type="number" min="0" step="50" value="${trip.budget || ""}" placeholder="e.g. 1500"></div></div>
+          <div class="field bs-budget"><label for="bs-budget">Total budget (${CUR})</label><input id="bs-budget" type="number" inputmode="decimal" min="0" step="50" value="${trip.budget ? inCur(trip.budget) : ""}" placeholder="e.g. 1500"></div></div>
         <div id="bs-body"></div>
         ${stepNext(`#trip-${trip.id}/book`, "Next: book it")}
       </div>`;
@@ -2036,15 +2670,59 @@
     const el = $("#bs-body"); if (!el) return;
     const x = totals(trip), rows = stopRows();
     el.innerHTML = `<div class="bs-grid">
-        <section class="trip-panel bs-sum">${summaryHtml(true)}</section>
+        <div class="bs-col"><section class="trip-panel bs-sum">${summaryHtml(true)}</section>${cushionHtml(x)}</div>
         <section class="trip-panel"><h4>Stop by stop</h4>
           <div class="bs-table-wrap"><table class="bs-table"><thead><tr><th scope="col">Stop</th><th scope="col">Days</th><th scope="col">A day</th><th scope="col">Things to do</th><th scope="col">Getting there</th><th scope="col">Total</th></tr></thead>
           <tbody>${rows.map(({ s, d }) => `<tr><th scope="row">${esc(d.name)}<small>${esc(d.country)}</small></th><td class="num">${s.nights}</td><td class="num">${money(stopDaily(s))}</td>
             <td class="num">${money(expTotal(s))}</td><td class="num">${money(s.travel || 0)}</td><td class="num"><strong>${money(s.nights * stopDaily(s) + expTotal(s) + (s.travel || 0))}</strong></td></tr>`).join("")}
-            <tr><th scope="row">Flights there and back</th><td></td><td></td><td></td><td></td><td class="num"><strong>${money(x.flights)}</strong></td></tr></tbody>
+            <tr><th scope="row" colspan="5">Flights there and back</th><td class="num"><strong>${money(x.flights)}</strong></td></tr></tbody>
           <tfoot><tr><th scope="row">Total</th><td class="num">${x.nights}</td><td class="num">${x.nights ? money(x.ground / x.nights) : ""}</td><td class="num">${money(x.exps)}</td><td class="num">${money(x.travel)}</td><td class="num"><strong>${money(x.total)}</strong></td></tr></tfoot></table></div>
           <p class="note">Change days, beds or fares in the <a href="#trip-${trip.id}">Plan step</a>.</p></section>
       </div>`;
+  }
+  // A spare 10% on top of the plan: missed buses, an extra night, a clinic visit. Shown next to the
+  // budget so people set money aside before they go rather than finding the gap halfway through.
+  function cushionHtml(x) {
+    if (!x.total) return "";
+    const spare = Math.round(x.total * 0.1 / 5) * 5 || 5, need = x.total + spare, b = x.budget;
+    return `<section class="trip-panel cushion"><h4>Keep a cushion</h4>
+        <p>Plans slip: a missed bus, a night you didn't see coming, a trip to a clinic. Keep about 10% spare, <strong class="num">${money(spare)}</strong>, so the money to have ready is <strong class="num">${money(need)}</strong>.</p>
+        ${b ? `<p class="status-pill ${b >= need ? "ok" : "over"}">${b >= need ? `Your ${money(b)} covers it with ${money(b - need)} to spare` : `Your ${money(b)} is ${money(need - b)} short of that`}</p>` : ""}
+        ${b && b < need ? `<p class="note">Cutting a day or picking the cheapest bed at one stop usually closes the gap.</p>` : ""}
+        <p class="note">Bigger things, like a hospital stay or a stolen phone, are what <a href="#trip-${trip.id}/book">travel insurance</a> is for.</p></section>
+      ${saveUpHtml(need)}`;
+  }
+  // "Save for it": the money to have ready, spread over the weeks left before the start date.
+  function saveUpHtml(need) {
+    const weeks = trip.start ? Math.floor(dayDiff(isoLocal(new Date()), trip.start) / 7) : 0;
+    const body = !trip.start ? `<p>Pick a start date in the <a href="#trip-${trip.id}">Plan step</a> and we'll work out how much to put aside each week.</p>`
+      : weeks < 2 ? `<p>You leave in ${weeks < 1 ? "under a week" : "about a week"}, so this is about having <strong class="num">${money(need)}</strong> ready on your card ${weeks < 1 ? "now" : "by then"}.</p>`
+      : `<p>You leave in <strong>${plural(weeks, "week")}</strong>. Put aside <strong class="num">${money(Math.ceil(need / weeks))}</strong> a week and the full <span class="num">${money(need)}</span> is there by then.</p>
+         <p class="note">A separate account with a transfer on payday makes it happen without thinking about it.</p>`;
+    return `<section class="trip-panel save-up"><h4>Save for it</h4>${body}
+        <button type="button" class="btn small ghost" data-trip-card>Save this trip as a picture</button></section>`;
+  }
+  // A phone-sized picture of the trip (1080 by 1920) to post as a story or keep as a goal on the lock screen.
+  function tripCard() {
+    const rows = stopRows(); if (!rows.length) return;
+    const x = totals(trip), cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1920;
+    const g = cv.getContext("2d"), font = (w, px) => `${w} ${px}px Figtree, "Helvetica Neue", Arial, sans-serif`;
+    g.fillStyle = "#ffc83d"; g.fillRect(0, 0, 1080, 1920);
+    g.fillStyle = "#fffaf0"; g.beginPath(); g.roundRect(70, 300, 940, 1380, 48); g.fill();
+    g.fillStyle = "#221a12"; g.font = font(800, 64); g.fillText("Farther", 90, 170);
+    g.font = font(600, 34); g.fillText("Travel longer for less", 90, 225);
+    const wrap = (text, x0, y, max, lh) => { let line = ""; text.split(" ").forEach(w => { if (g.measureText(line + w).width > max && line) { g.fillText(line.trim(), x0, y); y += lh; line = ""; } line += w + " "; }); g.fillText(line.trim(), x0, y); return y + lh; };
+    g.font = font(800, 76); let y = wrap(trip.name || "My trip", 130, 420, 820, 88);
+    g.font = font(600, 40); g.fillStyle = "#7a4b00"; g.fillText(`${plural(x.nights, "day")} · ${plural(rows.length, "stop")}`, 130, y + 10); y += 100;
+    g.fillStyle = "#221a12"; g.font = font(600, 46);
+    rows.slice(0, 8).forEach(({ s, d }, i) => { g.fillStyle = "#ff6b1a"; g.beginPath(); g.arc(150, y - 15, 14, 0, 7); g.fill();
+      if (i < Math.min(rows.length, 8) - 1) g.fillRect(146, y, 8, 66);
+      g.fillStyle = "#221a12"; g.fillText(`${d.name}`, 195, y); g.font = font(500, 34); g.fillStyle = "#6b5a48"; g.fillText(`${plural(s.nights, "day")}`, 820, y); g.font = font(600, 46); y += 82; });
+    if (rows.length > 8) { g.fillStyle = "#6b5a48"; g.font = font(500, 36); g.fillText(`and ${rows.length - 8} more`, 195, y); }
+    g.fillStyle = "#221a12"; g.font = font(500, 36); g.fillText("About a day", 130, 1500); g.fillText("All in", 600, 1500);
+    g.font = font(800, 84); g.fillText(money(x.nights ? x.ground / x.nights : 0), 130, 1600); g.fillText(money(x.total), 600, 1600);
+    g.font = font(600, 34); g.fillText("Planned on Farther", 90, 1800);
+    cv.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${(trip.name || "trip").replace(/[^\w]+/g, "-").toLowerCase()}-farther.png`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Trip picture saved"); }, "image/png");
   }
 
   function bookTrip() {
@@ -2228,8 +2906,8 @@
     const styles = new Set(p.styles || []);
     return `<div class="profile-fields">
         <div class="field"><label for="pf-name">Display name</label><input id="pf-name" type="text" maxlength="60" autocomplete="nickname" value="${esc(p.name || "")}" placeholder="What should we call you?"></div>
-        <div class="field"><label for="pf-home">Home city or airport</label><input id="pf-home" type="text" maxlength="60" value="${esc(p.home || "")}" placeholder="e.g. Manchester or MAN"></div>
-        <div class="field"><label for="pf-budget">Usual trip budget (USD)</label><input id="pf-budget" type="number" min="0" step="50" value="${p.budget || ""}" placeholder="1500"></div>
+        <div class="field"><label for="pf-home">Home city or airport</label><input id="pf-home" type="text" autocomplete="address-level2" maxlength="60" value="${esc(p.home || "")}" placeholder="e.g. Manchester or MAN"></div>
+        <div class="field"><label for="pf-budget">Usual trip budget (${CUR})</label><input id="pf-budget" type="number" inputmode="decimal" min="0" step="50" value="${p.budget ? inCur(p.budget) : ""}" placeholder="1500"></div>
       </div>
       <div class="field"><span class="label">How you like to travel</span>
         <div class="chip-row" id="pf-styles">${TAGS.map(t => `<button type="button" class="chip" data-style="${t}" aria-pressed="${styles.has(t)}">${tagLabel(t)}</button>`).join("")}</div></div>`;
@@ -2238,7 +2916,7 @@
     return {
       name: $("#pf-name").value.trim(),
       home: $("#pf-home").value.trim(),
-      budget: Math.max(0, +$("#pf-budget").value || 0),
+      budget: Math.max(0, fromCur($("#pf-budget").value)),
       styles: [...document.querySelectorAll("#pf-styles [aria-pressed=true]")].map(b => b.dataset.style)
     };
   }
@@ -2255,7 +2933,7 @@
         <div class="field"><label for="signin-email">Email address</label><input id="signin-email" type="email" autocomplete="email" placeholder="you@example.com"></div>
         <button class="btn" type="submit" id="signin-submit">Email me a link</button>
       </div>
-      <p class="form-error" id="signin-error" hidden></p>
+      <p class="form-error" id="signin-error" role="alert" hidden></p>
     </form>`;
     if (acct.sent) $("#signin-sent-to").textContent = acct.sent;
   }
@@ -2280,7 +2958,7 @@
           <p class="muted">Your trips save to your profile as you plan, so they're there whenever you sign in.${n ? ` The ${n} trip${n === 1 ? "" : "s"} in this browser will move into it.` : ""}</p></div>
         </div>
         ${profileFields({ name: acct.me.name, home: store.get("dc.home", ""), budget: store.get("dc.budget", 1500), styles: store.get("dc.styles", []) })}
-        <p class="form-error" id="pf-error" hidden></p>
+        <p class="form-error" id="pf-error" role="alert" hidden></p>
         <div class="card-foot"><button class="btn" type="submit" id="pf-submit">Create profile</button>${signOutBtn()}</div>
       </form>`;
       return;
@@ -2298,7 +2976,7 @@
         <div><p class="eyebrow">Preferences</p><h3>About you</h3>
           <p class="muted">Your usual budget fills in new trips. Your trips save to this profile automatically.</p></div>
         ${profileFields(p)}
-        <p class="form-error" id="pf-error" hidden></p>
+        <p class="form-error" id="pf-error" role="alert" hidden></p>
         <div class="card-foot"><button class="btn" type="submit" id="pf-submit">Save changes</button></div>
       </form>
     </div>`;
@@ -2368,9 +3046,9 @@
       placesOf(c).forEach(d => { t.stops.push(newStop(d.id, 3, t.stops.length ? 15 : 0)); });
       saveTrip(); toast(`Added ${c.name} to ${t.name || "your trip"}`); return;
     }
-    if (e.target.closest("[data-to-top]")) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (e.target.closest("[data-to-top]")) { window.scrollTo({ top: 0, behavior: scrollMode() }); return; }
     const jump = e.target.closest("[data-jump]");
-    if (jump) { const el = document.getElementById(jump.dataset.jump); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (jump) { const el = document.getElementById(jump.dataset.jump); if (el) el.scrollIntoView({ behavior: scrollMode(), block: "start" }); return; }
     const pc = e.target.closest("[data-plan-country]");
     if (pc) { planCountry(countryById[pc.dataset.planCountry]); return; }
     const ca = e.target.closest("[data-country-all]");
@@ -2441,11 +3119,16 @@
             <div><strong class="num" id="rd-km">...</strong><span>km, stop to stop</span></div>
             <div><strong class="num">${money(routeCost(r))}</strong><span>with flights</span></div>
           </div>
-          <ol class="rd-stops">${rows.map((x, i) => `<li data-map-i="${i}" tabindex="-1"><span class="gen-n">${i + 1}</span>
-            <div><strong>${esc(x.d.name)}</strong><span class="muted">${countries.length > 1 ? `${esc(x.d.country)} · ` : ""}${x.sub}</span></div>
-            <button type="button" class="linkish" data-detail="${x.d.id}">Details</button></li>`).join("")}</ol>
+          <p class="rd-money muted small">About <b class="num">${money(routeDay(r))}</b> a day on the ground, plus about ${money(r.flights || 0)} for flights there and back. Costs checked ${DATA_CHECKED}.</p>
+          <ol class="rd-stops">${rows.map((x, i) => { const prev = i ? rows[i - 1].d : null, o = prev ? (journey(prev.id, x.d.id).options || [])[0] : null;
+            const bl = [partnerLink("hostelworld", x.d, null, "Hostels", null, "route"), partnerLink("getyourguide", x.d, null, "Things to do", null, "route")].filter(Boolean);
+            return `${o ? `<li class="rd-leg" aria-hidden="false"><span class="muted small">${esc(modeName(o.mode))}, about ${hrs(o.hours)}${r.travel[i] ? `, ${money(r.travel[i])}` : ""}</span></li>` : ""}<li data-map-i="${i}" tabindex="-1"><span class="gen-n">${i + 1}</span>
+            <div><strong>${esc(x.d.name)}</strong><span class="muted">${countries.length > 1 ? `${esc(x.d.country)} · ` : ""}${x.sub}</span>
+              ${bl.length ? `<span class="rd-book">${bl.join("")}</span>` : ""}</div>
+            <button type="button" class="linkish" data-detail="${x.d.id}">Details</button></li>`; }).join("")}</ol>
           ${m.best.length && m.best.length < 12 ? `<p class="muted small rd-best">Best ${esc(monthSpan(m.best))}</p>` : ""}
-          <div class="rd-actions"><button class="btn" type="button" data-use-route="${esc(r.id)}">Use this trip</button><button class="btn ghost" type="button" data-close-route>Close</button></div>
+          ${anyPartnerShown() ? `<p class="note rd-disc">Hostels and Things to do are partner links: we may earn a small commission at no extra cost to you.</p>` : ""}
+          <div class="rd-actions"><button class="btn" type="button" data-use-route="${esc(r.id)}">Add to my trips and edit</button><button class="btn ghost" type="button" data-close-route>Close</button></div>
         </div>
       </div></div>`;
     dlg.showModal();
@@ -2502,14 +3185,14 @@
     if (!gen.init) { gen.init = true; gen.tags = new Set(pref("styles") || []); }
     $("#itin-view").innerHTML = `
       <a class="back-link" href="#plan"><span aria-hidden="true">←</span> Plan</a>
-      <div class="section-head"><div><p class="eyebrow">Plan · Trip ideas</p><h2>Ready-made trips, or roll your own</h2>
+      <div class="section-head"><div><p class="eyebrow">Trip ideas</p><h2 role="heading" aria-level="1">Ready-made trips, or roll your own</h2>
         <p class="muted">Pick a ready-made route, or let us build one around your month, budget and style.</p></div></div>
       <section class="gen-panel" aria-labelledby="gen-title">
         <div class="gen-head"><span class="gen-dice" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg></span><div><h3 id="gen-title">Surprise me with an itinerary</h3><p class="muted">Set what matters, and we'll build a trip from places that fit.</p></div></div>
         <form id="gen-form" class="gen-form">
           <div class="field"><label for="g-month">Travelling in</label><select id="g-month"><option value="">Any month</option>${MONTHS_LONG.map((m, i) => `<option value="${i + 1}"${String(i + 1) === gen.month ? " selected" : ""}>${m}</option>`).join("")}</select></div>
-          <div class="field"><label for="g-days">Days</label><input id="g-days" type="number" min="4" max="90" value="${gen.days}"></div>
-          <div class="field"><label for="g-budget">Budget on the ground (${CUR})</label><input id="g-budget" type="number" min="0" step="50" placeholder="Any" value="${gen.budget}"></div>
+          <div class="field"><label for="g-days">Days</label><input id="g-days" type="number" inputmode="decimal" min="4" max="90" value="${gen.days}"></div>
+          <div class="field"><label for="g-budget">Budget on the ground (${CUR})</label><input id="g-budget" type="number" inputmode="decimal" min="0" step="50" placeholder="Any" value="${gen.budget}"></div>
           <div class="field"><label for="g-cont">Region</label><select id="g-cont"><option value="">Anywhere</option>${CONTINENTS.map(([k]) => `<option${k === gen.cont ? " selected" : ""}>${k}</option>`).join("")}</select></div>
           <div class="field gen-wide"><span class="label">Style</span><div class="chip-row">${TAGS.map(t => `<button type="button" class="chip" data-gen-tag="${t}" aria-pressed="${gen.tags.has(t)}">${tagLabel(t)}</button>`).join("")}</div></div>
           <div class="field gen-wide"><span class="label">Pace</span><div class="seg" role="radiogroup">${[["slow", "Slow, 5+ days a stop"], ["normal", "Steady, 3 to 4 days"], ["fast", "Fast, 2 days"]].map(([k, l]) =>
@@ -2697,7 +3380,7 @@
     $("#gen-result").innerHTML = genResultHtml(gen.result);
     genMap();
     $("#gen-form .gen-go .btn").textContent = "Make another";
-    $("#gen-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("#gen-result").scrollIntoView({ behavior: scrollMode(), block: "nearest" });
   }
   function useGenerated() {
     const g = gen.result; if (!g || g.none) return;
@@ -2708,6 +3391,7 @@
     trips = trips.filter(x => !x.example);
     trips.unshift(t); trip = t; saveTrip(t);
     toast(`${g.name} added to your trips`);
+    window.farTrack && window.farTrack("trip_created", { from: "generator", stops: t.stops.length });
     location.hash = "#trip-" + t.id;
   }
   document.addEventListener("click", e => {
@@ -2746,12 +3430,12 @@
   // Line icons (one stroke weight) rather than emoji, so they match the rest of the site on every device.
   const CAT_SVG = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const SPEND_CATS = [
-    ["stay", "Stays", CAT_SVG('<path d="M3 18V7m0 7h18v4M21 14v-2.5A3.5 3.5 0 0 0 17.5 8H11v6"/><circle cx="7" cy="10.5" r="1.8"/>')],
-    ["food", "Food and drink", CAT_SVG('<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M8 7c0-1.5 1-2 1-3.5M12 7c0-1.5 1-2 1-3.5"/>')],
-    ["transport", "Getting around", CAT_SVG('<rect x="4" y="4" width="16" height="13" rx="2.5"/><path d="M4 11h16M8 17v3M16 17v3"/><circle cx="8" cy="14" r=".8"/><circle cx="16" cy="14" r=".8"/>')],
+    ["stay", "Accommodation", CAT_SVG('<path d="M3 18V7m0 7h18v4M21 14v-2.5A3.5 3.5 0 0 0 17.5 8H11v6"/><circle cx="7" cy="10.5" r="1.8"/>')],
+    ["food", "Food and drinks", CAT_SVG('<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M8 7c0-1.5 1-2 1-3.5M12 7c0-1.5 1-2 1-3.5"/>')],
+    ["transport", "Transportation", CAT_SVG('<rect x="4" y="4" width="16" height="13" rx="2.5"/><path d="M4 11h16M8 17v3M16 17v3"/><circle cx="8" cy="14" r=".8"/><circle cx="16" cy="14" r=".8"/>')],
     ["fun", "Activities", CAT_SVG('<path d="M3 8a2 2 0 0 0 0 4 2 2 0 0 1 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H3z"/><path d="M14 6v12" stroke-dasharray="2 2"/>')],
     ["flights", "Flights", CAT_SVG('<path d="M2.5 13.5 21 5l-5 15-4.2-6.3z"/><path d="m11.8 13.7 9.2-8.7"/>')],
-    ["other", "Shopping and other", CAT_SVG('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>')]];
+    ["other", "Miscellaneous", CAT_SVG('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>')]];
   const catLabel = k => (SPEND_CATS.find(x => x[0] === k) || SPEND_CATS[5])[1];
   const catIcon = k => (SPEND_CATS.find(x => x[0] === k) || SPEND_CATS[5])[2];
   const todayIso = () => new Date().toLocaleDateString("en-CA");
@@ -2773,6 +3457,8 @@
       p.transport += s.nights * d.daily.transport * f + (s.travel || 0);
       p.fun += s.nights * d.daily.extras * f + expTotal(s);
     });
+    // Miscellaneous has no researched price, so its plan is the 10% buffer Farther suggests everywhere.
+    p.other = Math.round((p.stay + p.food + p.transport + p.fun) * MISC_SHARE);
     return p;
   }
   function trackCurrencies(t) {
@@ -2877,6 +3563,26 @@
       <circle cx="60" cy="60" r="${r}" class="ring-fill ${spentToday > allow ? "over" : ""}" stroke-dasharray="${(c * used).toFixed(1)} ${c.toFixed(1)}"${used ? "" : ' style="opacity:0"'} transform="rotate(-90 60 60)"/></svg>`;
   }
 
+  // When a trip is over: the trip in numbers (Polarsteps does this well), and a nudge to plan the next one.
+  function tripRecap(t, list, days, daily, byDate, tc) {
+    const ids = t.stops.map(s => s.id); let km = 0;
+    for (let i = 1; i < ids.length; i++) km += kmBetween(byId[ids[i - 1]], byId[ids[i]]) || 0;
+    const ground = sumUsd(list.filter(e => e.cat !== "flights")), avg = ground / Math.max(1, days);
+    // Cheapest and biggest day only count days on the road, not deposits paid before or receipts after.
+    const onTrip = d => !t.start || (d >= t.start && dayDiff(t.start, d) < days);
+    const perDate = Object.keys(byDate).filter(onTrip).map(d => [d, sumUsd(byDate[d].filter(e => e.cat !== "flights"))]).filter(x => x[1] > 0).sort((a, b) => a[1] - b[1]);
+    const lo = perDate[0], hi = perDate[perDate.length - 1];
+    const stat = (k, v, sub) => `<div class="rc-stat"><span>${k}</span><strong class="num">${v}</strong>${sub ? `<small>${sub}</small>` : ""}</div>`;
+    return `<section class="trip-recap"><div class="rc-head"><p class="eyebrow">Trip finished</p><h3>${esc(t.name || "Your trip")} in numbers</h3></div>
+      <div class="rc-stats">
+        ${stat("Days on the road", days)}
+        ${stat(tc.length === 1 ? "Country" : "Countries", tc.length, tc.map(id => esc(countryById[id] ? countryById[id].name : id)).join(", "))}
+        ${km ? stat("Distance", `${Math.round(km).toLocaleString("en-US")} km`, "point to point") : ""}
+        ${stat("A day on average", money(avg), avg > daily ? `${money(avg - daily)} over your ${money(daily)}` : `${money(daily - avg)} under your ${money(daily)}`)}
+        ${lo && hi && lo !== hi ? stat("Cheapest day", money(lo[1]), fmtDate(addDays(lo[0], 0))) + stat("Biggest day", money(hi[1]), fmtDate(addDays(hi[0], 0))) : ""}
+      </div>
+      <div class="row-gap"><button type="button" class="btn" data-recap-share>Share this trip</button><a class="btn ghost" href="#where">Plan the next one</a></div></section>`;
+  }
   function renderTrack() {
     const t = trip;
     if (!t) {
@@ -2919,7 +3625,7 @@
 
     $("#track-view").innerHTML = tripSteps(t, "track") + `
       <div class="track-top">
-        <div><p class="eyebrow">Track</p><h2>Are you on budget?</h2>
+        <div><p class="eyebrow">Track</p><h2 role="heading" aria-level="1">Are you on budget?</h2>
           <p class="muted">Pick a trip, set what you want to spend a day, and log your spending as you go.</p></div>
       </div>
       ${trips.length > 1 ? `<div class="track-trips" role="tablist" aria-label="Your trips">${trips.map(z => `<button type="button" role="tab" data-track-trip="${z.id}" aria-selected="${z === t}">${esc(z.name || "Untitled trip")}${spentOf(z).length ? ` <span class="num">${money(sumUsd(spentOf(z)))}</span>` : ""}</button>`).join("")}</div>` : ""}
@@ -2955,6 +3661,7 @@
         <div class="track-stat"><span>Days left</span><strong class="num">${phase === "during" ? remDays : phase === "after" ? 0 : days}</strong><small>${phase === "during" ? `Day ${dayNo} of ${days}` : phase === "before" ? "Not started yet" : phase === "after" ? "All done" : "Set a start date"}</small></div>
       </div>
 
+      ${phase === "after" && list.length ? tripRecap(t, list, days, daily, byDate, tc) : ""}
       <div class="track-charts">
         ${moneyTank(t, list, budget)}
         ${dayBars(t, list, daily, days)}
@@ -2966,16 +3673,16 @@
           <form class="track-form" id="track-form" autocomplete="off">
             <p class="eyebrow">Add an expense</p>
             <div class="track-amount">
-              <div class="field"><label for="tr-amt">Amount</label><input id="tr-amt" type="number" inputmode="decimal" min="0" step="any" required placeholder="0"></div>
+              <div class="field"><label for="tr-amt">Amount</label><input id="tr-amt" type="number" enterkeyhint="done" inputmode="decimal" min="0" step="any" required placeholder="0"></div>
               <div class="field"><label for="tr-cur">Currency</label><select id="tr-cur">${curs.map(k => `<option value="${k}"${k === defCur ? " selected" : ""}>${k}</option>`).join("")}</select></div>
             </div>
             <div class="track-cats" role="radiogroup" aria-label="Category">${SPEND_CATS.map(([k, l, i], n) =>
               `<label class="track-cat"><input type="radio" name="tr-cat" value="${k}"${n === 1 ? " checked" : ""}><span><i aria-hidden="true" style="color:var(${CAT_VAR[k]})">${i}</i>${l}</span></label>`).join("")}</div>
             <div class="track-more">
-              <div class="field"><label for="tr-date">Date</label><input id="tr-date" type="date" value="${phase === "during" ? today : (t.start || today)}"></div>
+              <div class="field"><label for="tr-date">Date</label><input id="tr-date" type="date" value="${phase === "after" ? isoAdd(t.start, days - 1) : today}"></div>
               <div class="field"><label for="tr-stop">Where</label><select id="tr-stop"><option value="">Whole trip</option>${ranges.map(({ s, from }) =>
                 `<option value="${s.key}">${esc(byId[s.id].name)}${from ? ` (from ${fmtDate(addDays(from, 0))})` : ""}</option>`).join("")}</select></div>
-              <div class="field track-note"><label for="tr-note">Note (optional)</label><input id="tr-note" type="text" maxlength="80" placeholder="e.g. Hostel in Old Town"></div>
+              <div class="field track-note"><label for="tr-note">Note (optional)</label><input id="tr-note" type="text" autocomplete="off" maxlength="80" placeholder="e.g. Hostel in Old Town"></div>
             </div>
             <button class="btn" type="submit">Add expense</button>
           </form>
@@ -2984,7 +3691,7 @@
             <div class="section-head"><div><h3>Spending log</h3><p class="muted">${list.length ? `${list.length} expense${list.length === 1 ? "" : "s"}` : "Nothing logged yet"}</p></div></div>
             ${dates.length ? dates.map(d => { const dg = sumUsd(byDate[d].filter(e => e.cat !== "flights"));
               return `<div class="track-day">
-                <div class="track-day-head"><strong>${fmtDate(addDays(d, 0))}</strong>${t.start ? `<span class="muted">Day ${dayDiff(t.start, d) + 1}</span>` : ""}<span class="num ${dg > daily ? "bad" : ""}">${money(sumUsd(byDate[d]))}</span></div>
+                <div class="track-day-head"><strong>${fmtDate(addDays(d, 0))}</strong>${t.start ? `<span class="muted">${(dn => dn < 1 ? "Before the trip" : dn > days ? "After the trip" : `Day ${dn}`)(dayDiff(t.start, d) + 1)}</span>` : ""}<span class="num ${dg > daily && (!t.start || (d >= t.start && dayDiff(t.start, d) < days)) ? "bad" : ""}">${money(sumUsd(byDate[d]))}</span></div>
                 <ul>${byDate[d].map(e => `<li>
                   <span class="track-ic" aria-hidden="true" style="color:var(${CAT_VAR[e.cat] || "--ch6"})">${catIcon(e.cat)}</span>
                   <span class="track-what"><strong>${esc(e.note || catLabel(e.cat))}</strong><small>${catLabel(e.cat)}${e.stop && t.stops.find(s => s.key === e.stop) ? ` · ${esc(byId[t.stops.find(s => s.key === e.stop).id].name)}` : ""}</small></span>
@@ -3008,9 +3715,12 @@
           </section>
           ${t.stops.length ? `<section class="track-card">
             <h3>By stop</h3>
-            ${ranges.map(({ s }) => { const sp = sumUsd(list.filter(e => e.stop === s.key)), pl = stopCost(s);
+            <p class="muted small">Your real daily spend against Farther's estimate for each place</p>
+            ${ranges.map(({ s }) => { const mine = list.filter(e => e.stop === s.key && e.cat !== "flights"), sp = sumUsd(list.filter(e => e.stop === s.key)), pl = stopCost(s);
+              const days = new Set(mine.map(e => e.date)).size, real = days ? sumUsd(mine) / days : 0, est = stopDaily(s);
               return `<div class="cat-row ${sp > pl ? "over" : ""}"><div class="cat-top"><span>${esc(byId[s.id].name)}</span><span class="num">${money(sp)}<small> of ${money(pl)}</small></span></div>
-                <div class="cat-bar"><i class="spent" style="width:${Math.min(100, sp / Math.max(1, pl) * 100).toFixed(1)}%"></i></div></div>`; }).join("")}
+                <div class="cat-bar"><i class="spent" style="width:${Math.min(100, sp / Math.max(1, pl) * 100).toFixed(1)}%"></i></div>
+                <p class="cat-vs ${real > est * 1.05 ? "bad" : real ? "good" : ""}">${real ? `You: <b class="num">${money(real)}</b> a day over ${plural(days, "day")} · Farther estimate <b class="num">${money(est)}</b>` : `Farther estimate <b class="num">${money(est)}</b> a day`}</p></div>`; }).join("")}
           </section>` : ""}
         </aside>
       </div>`;
@@ -3073,7 +3783,7 @@
   document.addEventListener("change", e => {
     if (e.target.id === "track-trip") { const x = trips.find(t => t.id === e.target.value); if (x) { trip = x; store.set("dc.current", x.id); location.hash = "#track-" + x.id; } return; }
     if (e.target.id === "tr-date" && trip) { const s = stopOnDate(trip, e.target.value); if (s) $("#tr-stop").value = s.key; }
-    if (e.target.id === "tb-daily" && trip) { const v = parseFloat(e.target.value); if (v > 0) { markEdited(); trip.daily = Math.round(toUsd(v, CUR) * 100) / 100; saveTrip(); renderTrack(); toast(`Daily budget set to ${money(trip.daily)}`); } return; }
+    if (e.target.id === "tb-daily" && trip) { const v = parseFloat(e.target.value); if (v > 0) { markEdited(); trip.daily = Math.round(toUsd(v, CUR) * 100) / 100; saveTrip(); renderTrack(); toast(`Daily budget set to ${money(trip.daily)}`); } else renderTrack(); return; }
     if (e.target.id === "tb-start" && trip) { markEdited(); trip.start = e.target.value || ""; saveTrip(); renderTrack(); return; }
   });
   document.addEventListener("submit", e => { if (e.target.id === "budget-set") { e.preventDefault(); $("#tb-daily").dispatchEvent(new Event("change", { bubbles: true })); } });
@@ -3081,8 +3791,10 @@
     const tt = e.target.closest("[data-track-trip]");
     if (tt) { const x = trips.find(z => z.id === tt.dataset.trackTrip); if (x) { trip = x; store.set("dc.current", x.id); location.hash = "#track-" + x.id; } return; }
     const del = e.target.closest("[data-exp-del]"); if (!del || !trip) return;
-    trip.spent = spentOf(trip).filter(x => x.id !== del.dataset.expDel);
-    saveTrip(); renderTrack(); toast("Expense deleted");
+    const t0 = trip, gone = spentOf(t0).find(x => x.id === del.dataset.expDel);
+    t0.spent = spentOf(t0).filter(x => x.id !== del.dataset.expDel);
+    saveTrip(); renderTrack();
+    toast("Expense deleted", gone && (() => { t0.spent = [...spentOf(t0), gone]; markEdited(); saveTrip(t0); if (trip === t0) renderTrack(); }));
   });
 
   /* ---------- Settings ---------- */
@@ -3164,7 +3876,7 @@
           <div class="field"><label for="set-home">Usually flying from</label>
             <input id="set-home" type="text" maxlength="60" autocomplete="address-level2" placeholder="e.g. Chicago or ORD" value="${esc(homeCity())}"></div>
           <div class="field"><label for="set-budget">Usual trip budget (${CUR})</label>
-            <input id="set-budget" type="number" min="0" step="50" value="${Math.round((+pref("budget") || 0) * curRate())}"></div>
+            <input id="set-budget" type="number" inputmode="decimal" min="0" step="50" value="${Math.round((+pref("budget") || 0) * curRate())}"></div>
         </div>
         <p class="muted small">Your home city fills in flight searches. Your budget fills in new trips.</p>
         <div class="field"><span class="label">Trip styles you like</span>
@@ -3185,7 +3897,7 @@
     if (g) {
       const ph = PHOTOS[g.dataset.photo], dlg = $("#lightbox"); if (!ph) return;
       dlg.innerHTML = `<figure><img src="${esc(ph.src)}" alt="${esc(g.dataset.cap)}"><figcaption><span>${esc(g.dataset.cap)}</span>
-        <small>Photo: <a href="${esc(ph.page)}" target="_blank" rel="noopener">${esc(ph.credit)}</a>${ph.license ? `, ${esc(ph.license)}` : ""}, via ${ph.source === "flickr" ? "Flickr" : "Wikimedia Commons"}</small></figcaption></figure>
+        <small>Photo: <a href="${esc(ph.page)}" target="_blank" aria-describedby="newtab" rel="noopener">${esc(ph.credit)}</a>${ph.license ? `, ${esc(ph.license)}` : ""}, via ${ph.source === "flickr" ? "Flickr" : "Wikimedia Commons"}</small></figcaption></figure>
         <button class="icon-btn lb-close" type="button" data-close-lightbox aria-label="Close">✕</button>`;
       dlg.showModal(); return;
     }
@@ -3272,28 +3984,47 @@
   // Links to the static destination pages only work on the real site, not in the single-file preview.
   if (!document.querySelector('script[src="js/app.js"]')) document.querySelectorAll(".static-only").forEach(e => e.remove());
 
-  if (anyTracked()) document.querySelector(".footer-disclose").hidden = false;
-  window.FARTHER = { D, C, byId, countryById, placesOf, popularOf, POPULAR, perDay, money: v => money(v), homeCity, go, esc, MONTHS_LONG, art };
+  if (anyPartnerShown()) document.querySelector(".footer-disclose").hidden = false;
+  window.FARTHER = { D, C, byId, countryById, placesOf, popularOf, POPULAR, perDay, money: v => money(v), homeCity, go, esc, MONTHS_LONG, art, homePicks: () => homePicks };
   setupExplore();
   renderHome();
   setupPlan();
   $("#tx-view").addEventListener("submit", e => { e.preventDefault(); submitGettingThere(); });
   $("#trip-alt").addEventListener("change", e => {
+    const pr = e.target.closest("[data-prep]");
+    if (pr && trip) { trip.prep = Object.assign({}, trip.prep, { [pr.dataset.prep]: pr.checked }); markEdited(); saveTrip();
+      pr.closest(".prep-item").classList.toggle("is-done", pr.checked);
+      const n = $("#prep-n"); if (n) n.textContent = `${PREP.filter(([k]) => trip.prep[k]).length} of ${PREP.length}`; return; }
     const el = e.target.closest("[data-bk]"); if (!el || !trip) return;
     setBooked(el.dataset.bk, el.checked); markEdited(); saveTrip(); renderPlan();
     if (el.checked) toast("Ticked off. Nice.");
   });
   $("#trip-alt").addEventListener("input", e => {
     if (e.target.id !== "bs-budget" || !trip) return;
-    trip.budget = Math.max(0, +e.target.value || 0); $("#t-budget").value = trip.budget || "";
+    trip.budget = Math.max(0, fromCur(e.target.value)); $("#t-budget").value = e.target.value;
     markEdited(); saveTrip(); renderBudgetBody(); renderSummary(); $("#plan-tabs").innerHTML = tripSteps(trip, tripStep);
   });
   $("#tx-view").addEventListener("click", e => {
     if (!e.target.closest("#tx-swap")) return;
     const f = $("#tx-from"), t = $("#tx-to"); [f.value, t.value] = [t.value, f.value];
   });
+  // Number boxes snap back inside their limits when you leave them, matching what gets saved (a typed -40 used to stay on screen while 0 was saved)
+  document.addEventListener("change", e => {
+    const t = e.target; if (t.type !== "number" || t.value === "" || t.id === "tb-daily") return;
+    const v = +t.value; if (t.min !== "" && v < +t.min) t.value = t.min; else if (t.max !== "" && v > +t.max) t.value = t.max;
+  }, true);
   window.addEventListener("hashchange", route);
   renderAccountUi();
+  // Press "/" anywhere (when not typing) to jump to the Explore search box, as on many search sites.
+  document.addEventListener("keydown", e => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    const focusQ = () => { const q = $("#f-q"); if (q) { q.focus(); q.select(); } };
+    const hq = $("#hm-q"); if (hq && hq.offsetParent) { hq.focus(); return; }
+    if (location.hash.slice(1) === "explore") focusQ(); else { location.hash = "explore"; setTimeout(focusQ, 150); }
+  });
   route();
+  setTimeout(needGuides, 2500);
   initAccount();
 })();

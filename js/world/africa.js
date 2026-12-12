@@ -127,7 +127,7 @@ window.addCountries([
     blurb: "Africa's most populous country offers Lagos's energy, Afrobeats and art scene, plus Yoruba heritage at the Osun sacred grove. Some regions carry travel warnings, so check current advice first.",
     route: "Lagos and Osogbo's sacred grove. 1 week.",
     places: [
-      ["lagos", "Lagos", [25, 10, 5, 5], "city food culture", "Afrobeats nightlife, contemporary art galleries and the Lekki canopy walk, plus some of West Africa's best jollof and suya.", "Traffic is heavy, so plan short daily distances. Stick to well-known neighborhoods and use ride-hailing apps rather than street taxis.", "Lagos"],
+      ["lagos", "Lagos", [25, 10, 5, 5], "city food culture", "Afrobeats nightlife, contemporary art galleries and the Lekki canopy walk, plus some of West Africa's best jollof and suya.", "Traffic is heavy, so plan short daily distances. Stick to well-known neighbourhoods and use ride-hailing apps rather than street taxis.", "Lagos"],
       ["osogbo", "Osun-Osogbo Sacred Grove", [15, 6, 5, 5], "offbeat culture", "A forest of shrines and sculptures sacred to the Yoruba goddess Osun, along a quiet river, and a UNESCO World Heritage Site.", "Visit during the Osun festival in August for processions and drumming. Check current travel advice for the route from Lagos.", "Osun-Osogbo"]
     ] },
   { id: "cameroon", name: "Cameroon", region: "Sub-Saharan Africa", currency: "Central African CFA franc (XAF)", best: [11, 12, 1, 2, 3], w: "Mount Cameroon",
@@ -167,7 +167,7 @@ window.addCountries([
     route: "Freetown, the peninsula beaches, Banana Islands and Tiwai. 10 days.",
     places: [
       ["freetown", "Freetown Peninsula", [20, 8, 4, 5], "beach offbeat", "Palm beaches like River No. 2 curve beside green hills, and rescued chimps live in the forest at the Tacugama sanctuary.", "Beach guesthouses often include meals. Shared taxis along the peninsula road are cheap, but leave early to beat Freetown's traffic.", "Freetown"],
-      ["banana-islands", "Banana Islands", [20, 8, 8, 4], "offbeat beach", "Quiet island coves with snorkeling, fishing villages and old colonial ruins, reached by a short boat ride from the peninsula.", "Boats leave from Kent village. Share the boat with other travelers and stay in a simple island guesthouse with meals.", "Banana Islands"],
+      ["banana-islands", "Banana Islands", [20, 8, 8, 4], "offbeat beach", "Quiet island coves with snorkeling, fishing villages and old colonial ruins, reached by a short boat ride from the peninsula.", "Boats leave from Kent village. Share the boat with other travellers and stay in a simple island guesthouse with meals.", "Banana Islands"],
       ["tiwai", "Tiwai Island", [20, 8, 10, 15], "offbeat nature", "Rainforest with 11 primate species and pygmy hippos, explored on guided walks and night canoe trips along the Moa River.", "A community-run project; stay overnight. Night walks and early mornings give the best chances of seeing wildlife.", "Tiwai Island"]
     ] },
   { id: "gambia", name: "The Gambia", region: "Sub-Saharan Africa", currency: "Gambian dalasi (GMD)", best: [11, 12, 1, 2, 3, 4], w: "Gambia River",
@@ -240,7 +240,7 @@ window.addCountries([
     route: "Santiago, then São Vicente and the hiking island of Santo Antão. 10 days.",
     places: [
       ["santo-antao", "Santo Antão", [25, 10, 5, 3], "offbeat trekking mountains", "Hike between terraced green valleys and cliff-hugging coastal trails, staying in small village guesthouses on Cape Verde's best walking island.", "Take the ferry from Mindelo; aluguers (shared vans) cover the island. Many hikes run downhill if you get dropped at the top.", "Santo Antão"],
-      ["mindelo", "Mindelo", [25, 12, 3, 3], "culture city", "Live morna music fills the bars at night, and pastel colonial streets lead down to a busy harbor full of fishing boats.", "Visit for the February carnival, but book a room early. Many bars have free live music most nights.", "Mindelo"],
+      ["mindelo", "Mindelo", [25, 12, 3, 3], "culture city", "Live morna music fills the bars at night, and pastel colonial streets lead down to a busy harbour full of fishing boats.", "Visit for the February carnival, but book a room early. Many bars have free live music most nights.", "Mindelo"],
       ["fogo", "Fogo", [25, 10, 5, 5], "offbeat trekking mountains", "A village and vineyards sit inside the crater of an active volcano, with a steep dawn climb to the summit of Pico do Fogo.", "Stay in Chã das Caldeiras and climb at dawn with a local guide. Try the crater-grown wine at the village cooperative.", "Fogo, Cape Verde"]
     ] },
   { id: "djibouti", name: "Djibouti", region: "Sub-Saharan Africa", currency: "Djiboutian franc (DJF)", best: [11, 12, 1, 2], w: "Lake Assal",
@@ -255,7 +255,7 @@ window.addCountries([
     route: "Asmara and the mountain road down to Massawa. 5 days.",
     places: [
       ["asmara", "Asmara", [25, 8, 3, 4], "offbeat city history", "Sip macchiato in old Italian cafés, admire art deco cinemas and the wing-shaped Fiat Tagliero building in a UNESCO-listed modernist city.", "Permits are needed to travel outside Asmara. Apply at the tourism office soon after you arrive.", "Asmara"],
-      ["massawa", "Massawa", [25, 8, 6, 4], "offbeat history beach", "A coral-stone Ottoman port town on the Red Sea, with arched arcades, war-scarred buildings and fresh fish grilled by the harbor.", "The old steam railway runs only occasionally, usually for groups. Otherwise take the bus down the spectacular mountain road from Asmara.", "Massawa"]
+      ["massawa", "Massawa", [25, 8, 6, 4], "offbeat history beach", "A coral-stone Ottoman port town on the Red Sea, with arched arcades, war-scarred buildings and fresh fish grilled by the harbour.", "The old steam railway runs only occasionally, usually for groups. Otherwise take the bus down the spectacular mountain road from Asmara.", "Massawa"]
     ] },
   { id: "somalia", name: "Somalia", region: "Sub-Saharan Africa", currency: "Somali shilling (SOS)", best: [11, 12, 1, 2, 3], w: "Laas Geel",
     advisory: "Most governments advise against all travel to Somalia because of terrorism, kidnapping and armed conflict. Self-declared Somaliland is generally considered calmer, but check current advice.",

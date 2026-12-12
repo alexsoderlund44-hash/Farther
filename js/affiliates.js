@@ -1,34 +1,60 @@
-// Booking partners used by the trip planner. Every outbound booking link is built here,
-// so turning on affiliate earnings means filling in `id` (or `wrap`) for a partner once
-// you are accepted into its programme. Links work without an id; they just earn nothing.
+// Booking partners, all in one place. Every outbound booking link on Farther is built in this file,
+// so the site never needs editing page by page when a partner changes.
 //
-//   id    your affiliate/partner id, added to the link as `param`
-//   wrap  for networks that track through their own redirect (Travelpayouts, Impact,
-//         Partnerize, CJ): a URL with {url} where the encoded destination link goes.
-//         When set, `wrap` is used instead of `param`. Partners with an empty `param`
-//         (Skyscanner, Kiwi, Hostelworld, Omio, Airalo) only track through `wrap`.
+// HOW TO SWITCH EARNINGS ON (once a programme accepts you):
+//   1. Find the partner below and paste your public partner id into `id`, or, for networks that track
+//      through their own redirect (Hostelworld runs through Partnerize, others through Impact, CJ or
+//      Travelpayouts), paste the network's deep-link template into `wrap` with {url} where the encoded
+//      destination goes, e.g. "https://prf.hn/click/camref:XXXX/destination:{url}".
+//   2. Set `enabled: true` to show that partner on the site.
+//   3. Optional: put hand-made links for a place or country in window.AFFILIATE_LINKS below.
+//   4. Run `node tools/build_pages.js` so the static guide pages pick up the change.
+// Never paste passwords or secret API keys here: this file is public.
+//
+//   enabled  shows the partner on the site. Only Hostelworld and GetYourGuide are on for launch,
+//            so pages are not crowded with booking buttons.
+//   id       your affiliate/partner id, added to the link as `param`
+//   wrap     a network redirect template with {url}; when set it is used instead of `param`
+//   program  the affiliate programme or network, for your own reference
+// A link is "tracked" (earns) only when the partner has an id with a param, or a wrap. Until then the
+// links still work for visitors, are marked as partner links, and simply earn nothing. Clicks are
+// counted by js/analytics.js either way, so you can see demand before you are approved.
+
+// The master switch. False hides every partner link on the site at once.
+window.PARTNERS_ON = true;
+
 window.AFFILIATES = {
-  // Flights
-  skyscanner:   { name: "Skyscanner",      kind: "flights",     id: "", param: "",            wrap: "" },
-  kiwi:         { name: "Kiwi.com",        kind: "flights",     id: "", param: "",            wrap: "" },
-  googleflights:{ name: "Google Flights",  kind: "flights",     id: "", param: "",            wrap: "" },
   // Stays
-  hostelworld:  { name: "Hostelworld",     kind: "stays",       id: "", param: "",            wrap: "" },
-  booking:      { name: "Booking.com",     kind: "stays",       id: "", param: "aid",         wrap: "" },
-  agoda:        { name: "Agoda",           kind: "stays",       id: "", param: "cid",         wrap: "" },
-  // Buses, trains and ferries
-  twelvego:     { name: "12Go",            kind: "transport",   id: "", param: "z",           wrap: "" },
-  omio:         { name: "Omio",            kind: "transport",   id: "", param: "",            wrap: "" },
-  flixbus:      { name: "FlixBus",         kind: "transport",   id: "", param: "",            wrap: "" },
-  busbud:       { name: "Busbud",          kind: "transport",   id: "", param: "",            wrap: "" },
-  // Car hire
-  discovercars: { name: "DiscoverCars",    kind: "cars",        id: "", param: "a_aid",       wrap: "" },
+  hostelworld:  { name: "Hostelworld",     kind: "stays",       enabled: true,  id: "", param: "",            wrap: "", program: "Hostelworld affiliate programme (Partnerize)" },
+  booking:      { name: "Booking.com",     kind: "stays",       enabled: false, id: "", param: "aid",         wrap: "", program: "Booking.com affiliate partner programme" },
+  agoda:        { name: "Agoda",           kind: "stays",       enabled: false, id: "", param: "cid",         wrap: "", program: "Agoda partners" },
   // Experiences
-  getyourguide: { name: "GetYourGuide",    kind: "experiences", id: "", param: "partner_id",  wrap: "" },
-  viator:       { name: "Viator",          kind: "experiences", id: "", param: "pid",         wrap: "" },
+  getyourguide: { name: "GetYourGuide",    kind: "experiences", enabled: true,  id: "", param: "partner_id",  wrap: "", program: "GetYourGuide partner programme" },
+  viator:       { name: "Viator",          kind: "experiences", enabled: false, id: "", param: "pid",         wrap: "", program: "Viator affiliate programme" },
+  // Flights
+  skyscanner:   { name: "Skyscanner",      kind: "flights",     enabled: false, id: "", param: "",            wrap: "", program: "" },
+  kiwi:         { name: "Kiwi.com",        kind: "flights",     enabled: false, id: "", param: "",            wrap: "", program: "" },
+  googleflights:{ name: "Google Flights",  kind: "flights",     enabled: false, id: "", param: "",            wrap: "", program: "No programme (plain link)" },
+  // Buses, trains and ferries
+  twelvego:     { name: "12Go",            kind: "transport",   enabled: false, id: "", param: "z",           wrap: "", program: "" },
+  omio:         { name: "Omio",            kind: "transport",   enabled: false, id: "", param: "",            wrap: "", program: "" },
+  flixbus:      { name: "FlixBus",         kind: "transport",   enabled: false, id: "", param: "",            wrap: "", program: "" },
+  busbud:       { name: "Busbud",          kind: "transport",   enabled: false, id: "", param: "",            wrap: "", program: "" },
+  // Car hire
+  discovercars: { name: "DiscoverCars",    kind: "cars",        enabled: false, id: "", param: "a_aid",       wrap: "", program: "" },
   // Trip extras
-  safetywing:   { name: "SafetyWing",      kind: "insurance",   id: "", param: "referenceID", wrap: "" },
-  airalo:       { name: "Airalo",          kind: "esim",        id: "", param: "",            wrap: "" }
+  safetywing:   { name: "SafetyWing",      kind: "insurance",   enabled: false, id: "", param: "referenceID", wrap: "", program: "" },
+  airalo:       { name: "Airalo",          kind: "esim",        enabled: false, id: "", param: "",            wrap: "", program: "" }
+};
+
+// Hand-made links for one place or a whole country, for when a partner dashboard gives you a better
+// link than the automatic one (a city page with your tracking already in it, or a curated list).
+// Keys are Farther place ids (as in the page address, e.g. "hanoi") and country ids (e.g. "vietnam").
+// Links here are used exactly as pasted, so include your tracking in them. `fallback` is used when
+// nothing better exists for a place. Leave everything empty to use the automatic links.
+window.AFFILIATE_LINKS = {
+  hostelworld:  { places: {}, countries: {}, fallback: "https://www.hostelworld.com/" },
+  getyourguide: { places: {}, countries: {}, fallback: "https://www.getyourguide.com/" }
 };
 
 (() => {
@@ -81,7 +107,7 @@ window.AFFILIATES = {
     getyourguide:  p => `https://www.getyourguide.com/s/?q=${q(`${p.name}, ${p.country}`)}`,
     viator:        p => `https://www.viator.com/searchResults/all?text=${q(`${p.name}, ${p.country}`)}`,
     safetywing:    p => `https://safetywing.com/nomad-insurance`,
-    airalo:        p => AIRALO_REGIONAL.includes(p.country) ? `https://www.airalo.com/` : `https://www.airalo.com/${cslug(p.country)}-esim`
+    airalo:        p => p.airaloRegion ? `https://www.airalo.com/${p.airaloRegion}-esim` : AIRALO_REGIONAL.includes(p.country) ? `https://www.airalo.com/` : `https://www.airalo.com/${cslug(p.country)}-esim`
   };
 
   function track(key, url) {
@@ -91,50 +117,82 @@ window.AFFILIATES = {
     if (!a.param) return url;
     return url + (url.includes("?") ? "&" : "?") + `${a.param}=${q(a.id)}`;
   }
+  // A hand-made link from AFFILIATE_LINKS for this place or its country, used as pasted.
+  const L = () => window.AFFILIATE_LINKS || {};
+  function custom(key, p) {
+    const x = L()[key]; if (!x || !p) return "";
+    return (x.places && x.places[p.id]) || (x.countries && (x.countries[p.countryId] || x.countries[p.id])) || "";
+  }
+  // The finished link for a partner and place: a hand-made link if there is one, else the automatic
+  // destination link with tracking added, else the partner's fallback.
+  function urlFor(key, p, from, when) {
+    const own = custom(key, p); if (own) return own;
+    let u = ""; try { u = URLS[key] ? URLS[key](p, from, when) : ""; } catch (e) { u = ""; }
+    if (!u) u = (L()[key] || {}).fallback || "";
+    return u ? track(key, u) : "";
+  }
 
-  window.isTracked = key => !!(A[key] && (A[key].wrap || (A[key].id && A[key].param)));
+  const ON = () => window.PARTNERS_ON !== false;
+  const enabled = key => ON() && !!(A[key] && A[key].enabled);
+  window.partnersOn = ON;
+  window.partnerEnabled = enabled;
+  window.isTracked = key => enabled(key) && !!(A[key].wrap || (A[key].id && A[key].param));
   window.anyTracked = () => Object.keys(A).some(window.isTracked);
+  // Whether any partner link can appear at all: disclosures show whenever one can, tracked or not.
+  window.anyPartnerShown = () => ON() && Object.keys(A).some(enabled);
+  // Every partner link is an affiliate link once its programme accepts us, so all of them carry
+  // rel="sponsored" (what search engines ask for) and data-affiliate, which analytics and the
+  // disclosure notes look for. Ordinary outbound links (photo credits, official sites) carry neither.
+  const REL = "sponsored nofollow noopener";
+  window.productRel = () => REL;
+  window.affiliateAttrs = (key, placement, p) => `target="_blank" rel="${REL}" data-partner="${key}" data-affiliate="${window.isTracked(key) ? "tracked" : "untracked"}"${placement ? ` data-placement="${placement}"` : ""}${p && p.id ? ` data-dest="${p.id}"` : ""}`;
 
-  // Which partners to offer for a kind of booking at a place.
+  // Which partners to offer for a kind of booking at a place. Only switched-on partners are returned.
   window.partnersFor = (kind, p, from) => {
-    const r = p.region;
+    if (!ON()) return [];
+    const r = p && p.region;
+    let list;
     switch (kind) {
-      case "flights":     return ["skyscanner", "kiwi", "googleflights"];
-      case "stays":       return ASIA.includes(r) ? ["hostelworld", "agoda", "booking"] : ["hostelworld", "booking"];
+      case "flights":     list = ["skyscanner", "kiwi", "googleflights"]; break;
+      case "stays":       list = ASIA.includes(r) ? ["hostelworld", "agoda", "booking"] : ["hostelworld", "booking"]; break;
       // Ground transport partners that pay: 12Go across Asia, Omio and FlixBus in Europe, FlixBus and
       // Busbud in North America, Busbud elsewhere. Farther's own planner (js/transport.js) compares the options.
-      case "transport":   return ASIA.includes(r) || r === "Central Asia" ? ["twelvego"] : EUROPE.includes(r) ? ["omio", "flixbus"]
-                            : r === "North America" ? ["flixbus", "busbud"] : ["busbud", "twelvego"];
-      case "cars":        return ["discovercars"];
-      case "experiences": return ["getyourguide", "viator"];
-      case "extras":      return ["safetywing", "airalo"];
-      default:            return [];
+      case "transport":   list = ASIA.includes(r) || r === "Central Asia" ? ["twelvego"] : EUROPE.includes(r) ? ["omio", "flixbus"]
+                            : r === "North America" ? ["flixbus", "busbud"] : ["busbud", "twelvego"]; break;
+      case "cars":        list = ["discovercars"]; break;
+      case "experiences": list = ["getyourguide", "viator"]; break;
+      case "extras":      list = ["safetywing", "airalo"]; break;
+      default:            list = [];
     }
+    return list.filter(enabled);
   };
 
   // A link to one named product (a hostel or a tour) through a partner's search, so it lands on that
   // listing with the traveller's dates where the partner accepts them. Used for the curated picks in
   // js/products.js until partner APIs give direct product links.
   window.productUrl = (key, name, p, when) => {
+    if (!enabled(key)) return "";
     const where = base(p);
     switch (key) {
       case "booking":      return track(key, `https://www.booking.com/searchresults.html?ss=${q(`${name}, ${where}`)}` +
                              (when && when.checkin ? `&checkin=${when.checkin}&checkout=${when.checkout}&group_adults=1&no_rooms=1` : ""));
-      case "hostelworld":  return track(key, URLS.hostelworld(p));
+      case "hostelworld":  return urlFor(key, p);
       case "agoda":        return track(key, `https://www.agoda.com/search?textToSearch=${q(`${name}, ${where}`)}`);
       case "getyourguide": return track(key, `https://www.getyourguide.com/s/?q=${q(`${name} ${where}`)}`);
       case "viator":       return track(key, `https://www.viator.com/searchResults/all?text=${q(`${name} ${where}`)}`);
-      default:             return track(key, URLS[key](p));
+      default:             return urlFor(key, p);
     }
   };
-  window.productRel = key => window.isTracked(key) ? "sponsored noopener" : "noopener";
+  // Just the address, for buttons and cards that draw their own markup.
+  window.partnerUrl = (key, p, from, when) => enabled(key) ? urlFor(key, p, from, when) : "";
 
-  // An <a> to a partner, marked sponsored when it carries an affiliate id.
-  window.partnerLink = (key, p, from, label, when) => {
+  // An <a> to a partner. Returns "" when that partner is switched off, so callers can drop the slot.
+  window.partnerLink = (key, p, from, label, when, placement) => {
+    if (!enabled(key)) return "";
     const ok = when && ((when.checkin && when.checkout) || when.date || when.fromName || when.fromPlace || when.maxPrice);
-    const url = track(key, URLS[key](p, from, ok ? when : null));
-    const rel = window.isTracked(key) ? "sponsored noopener" : "noopener";
+    const url = urlFor(key, p, from, ok ? when : null);
+    if (!url) return "";
     const text = label || A[key].name;
-    return `<a href="${url.replace(/"/g, "&quot;")}" target="_blank" rel="${rel}" data-partner="${key}">${text}</a>`;
+    return `<a href="${url.replace(/"/g, "&quot;")}" ${window.affiliateAttrs(key, placement, p)}>${text}</a>`;
   };
 })();
